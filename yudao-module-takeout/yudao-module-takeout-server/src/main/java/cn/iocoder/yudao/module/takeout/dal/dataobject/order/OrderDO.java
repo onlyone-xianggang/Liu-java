@@ -1,0 +1,153 @@
+package cn.iocoder.yudao.module.takeout.dal.dataobject.order;
+
+import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.*;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * 外卖订单 DO
+ *
+ * @author 芋道源码
+ */
+@TableName("takeout_order")
+@KeySequence("takeout_order_seq")
+@Data
+@EqualsAndHashCode(callSuper = true)
+@ToString(callSuper = true)
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class OrderDO extends BaseDO {
+
+    /**
+     * 订单ID
+     */
+    @TableId
+    private Long id;
+
+    /**
+     * 订单号
+     */
+    private String orderNo;
+
+    /**
+     * 商家ID
+     */
+    private Long merchantId;
+
+    /**
+     * 用户ID（关联system_users表）
+     */
+    private Long userId;
+
+    /**
+     * 取餐点ID
+     */
+    private Long deliveryPointId;
+
+    /**
+     * 餐段类型（1午餐/2晚餐）
+     */
+    private Integer mealType;
+
+    /**
+     * 期望取餐日期
+     */
+    private LocalDate expectedDate;
+
+    /**
+     * 商品清单（JSON格式）
+     */
+    private String items;
+
+    /**
+     * 原始金额（分）
+     */
+    private Integer originalAmount;
+
+    /**
+     * 优惠金额（分）
+     */
+    private Integer discountAmount;
+
+    /**
+     * 实付金额（分）
+     */
+    private Integer totalAmount;
+
+    /**
+     * 使用的优惠券ID
+     */
+    private Long couponId;
+
+    /**
+     * 优惠券名称
+     */
+    private String couponName;
+
+    /**
+     * 订单备注
+     */
+    private String notes;
+
+    /**
+     * 订单状态（0待支付/1已支付/2制作中/3待取餐/4已完成/5已取消/6超时未取）
+     */
+    private Integer status;
+
+    /**
+     * 支付订单编号（关联pay_order表）
+     */
+    private Long payOrderId;
+
+    /**
+     * 支付时间
+     */
+    private LocalDateTime paymentTime;
+
+    /**
+     * 商家接单时间
+     */
+    private LocalDateTime acceptedTime;
+
+    /**
+     * 开始制作时间
+     */
+    private LocalDateTime preparingTime;
+
+    /**
+     * 制作完成时间
+     */
+    private LocalDateTime readyTime;
+
+    /**
+     * 送达时间
+     */
+    private LocalDateTime deliveredTime;
+
+    /**
+     * 订单完成时间
+     */
+    private LocalDateTime completedTime;
+
+    /**
+     * 取消时间
+     */
+    private LocalDateTime canceledTime;
+
+    /**
+     * 取消原因
+     */
+    private String cancelReason;
+
+    /**
+     * 自动取消时间
+     */
+    private LocalDateTime autoCancelTime;
+
+}

@@ -1,0 +1,72 @@
+package cn.iocoder.yudao.module.takeout.dal.dataobject.lottery;
+
+import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+/**
+ * 用户抽奖记录 DO
+ *
+ * @author 芋道源码
+ */
+@TableName("takeout_lottery_record")
+@KeySequence("takeout_lottery_record_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
+@Data
+@EqualsAndHashCode(callSuper = true)
+@ToString(callSuper = true)
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class LotteryRecordDO extends BaseDO {
+
+    /**
+     * 记录ID
+     */
+    @TableId
+    private Long id;
+    /**
+     * 关联用户ID（关联system_users表）
+     */
+    private Long userId;
+    /**
+     * 关联活动ID
+     */
+    private Long activityId;
+    /**
+     * 抽奖类型（1免费/2广告奖励/3付费）
+     */
+    private Integer lotteryType;
+    /**
+     * 奖品类型
+     */
+    private String prizeType;
+    /**
+     * 奖品名称
+     */
+    private String prizeName;
+    /**
+     * 奖品价值
+     */
+    private Integer prizeValue;
+    /**
+     * 奖品详情（JSON格式）
+     */
+    private String prizeDetail;
+    /**
+     * 是否中奖（0未中奖/1中奖）
+     */
+    private Integer isWinning;
+    /**
+     * 领取状态（0待领取/1已领取/2已过期）
+     */
+    private Integer status;
+    /**
+     * 领取时间
+     */
+    private LocalDateTime claimedTime;
+
+}
