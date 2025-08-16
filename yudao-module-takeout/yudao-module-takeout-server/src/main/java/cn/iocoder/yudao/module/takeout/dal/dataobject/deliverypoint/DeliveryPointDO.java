@@ -2,11 +2,14 @@ package cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 外卖取餐点 DO
@@ -62,7 +65,8 @@ public class DeliveryPointDO extends BaseDO {
     /**
      * 场景图片URL数组（JSON格式）
      */
-    private String sceneImages;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<String> sceneImages;
 
     /**
      * 纬度

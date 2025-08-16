@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -149,5 +150,15 @@ public class OrderDO extends BaseDO {
      * 自动取消时间
      */
     private LocalDateTime autoCancelTime;
+
+    /**
+     * 点赞状态（0未操作/1点赞/2踩）
+     */
+    private Integer likeStatus;
+
+    /**
+     * 用户评分（1.0-5.0分）
+     */
+    private BigDecimal userRating;
 
 }

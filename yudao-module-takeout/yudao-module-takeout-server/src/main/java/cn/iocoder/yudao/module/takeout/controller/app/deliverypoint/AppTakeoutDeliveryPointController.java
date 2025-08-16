@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -51,7 +51,7 @@ public class AppTakeoutDeliveryPointController {
         List<AppDeliveryPointRespVO> result = list.stream()
                 .filter(point -> point.getStatus() == 1) // 只返回启用的取餐点
                 .map(this::buildDeliveryPointRespVO)
-                .toList();
+                .collect(Collectors.toList()); // 使用可变集合
         
         // 如果提供了用户位置，计算距离并排序
         if (listReqVO.getLatitude() != null && listReqVO.getLongitude() != null) {

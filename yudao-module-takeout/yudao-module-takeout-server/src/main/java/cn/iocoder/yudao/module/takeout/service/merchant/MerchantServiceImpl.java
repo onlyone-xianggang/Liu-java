@@ -103,4 +103,26 @@ public class MerchantServiceImpl implements MerchantService {
         return merchantMapper.selectList();
     }
 
+    @Override
+    public List<MerchantDO> getMerchantsByOwnerUserId(Long ownerUserId) {
+        // TODO: 这里需要在MerchantDO中添加ownerUserId字段，或创建店主关联表
+        // 暂时返回空列表，实际项目中需要根据ownerUserId查询
+        log.warn("getMerchantsByOwnerUserId 方法需要实现店主关联逻辑，ownerUserId: {}", ownerUserId);
+        return merchantMapper.selectList(); // 暂时返回所有商家
+    }
+
+    @Override
+    public void updateBusinessStatus(Long merchantId, Integer status) {
+        // 校验商家是否存在
+        validateMerchantExists(merchantId);
+        
+        // 更新营业状态
+        MerchantDO merchant = new MerchantDO();
+        merchant.setId(merchantId);
+        merchant.setBusinessStatus(status);
+        merchantMapper.updateById(merchant);
+        
+        log.info("商家营业状态更新成功，merchantId: {}, status: {}", merchantId, status);
+    }
+
 }

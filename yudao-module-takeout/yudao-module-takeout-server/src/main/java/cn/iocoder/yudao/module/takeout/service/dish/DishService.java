@@ -118,4 +118,12 @@ public interface DishService {
      */
     void validateDishExists(Long id);
 
+    /**
+     * 获取推荐菜品列表（不限制商家）
+     *
+     * @param limit 限制数量
+     * @return 推荐菜品列表
+     */
+    List<DishDO> getRecommendedDishes(Integer limit);
+
 }

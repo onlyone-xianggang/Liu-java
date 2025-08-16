@@ -18,7 +18,7 @@ spring:
 
   main:
     allow-circular-references: true # 允许循环依赖，因为项目是三层架构，无法避免这个情况。
-
+    web-application-type: reactive # Gateway 应用使用 reactive 模式
   config:
     import:
       - optional:classpath:application-${spring.profiles.active}.yaml # 加载【本地】配置
@@ -188,6 +188,19 @@ spring:
             - Path=/admin-api/iot/**
           filters:
             - RewritePath=/admin-api/iot/v3/api-docs, /v3/api-docs # 配置，保证转发到 /v3/api-docs
+        ## takeout-server 服务
+        - id: takeout-admin-api # 路由的编号
+          uri: grayLb://takeout-server
+          predicates: # 断言，作为路由的匹配条件，对应 RouteDefinition 数组
+            - Path=/admin-api/takeout/**
+          filters:
+            - RewritePath=/admin-api/takeout/v3/api-docs, /v3/api-docs # 配置，保证转发到 /v3/api-docs
+        - id: takeout-app-api # 路由的编号
+          uri: grayLb://takeout-server
+          predicates: # 断言，作为路由的匹配条件，对应 RouteDefinition 数组
+            - Path=/app-api/takeout/**
+          filters:
+            - RewritePath=/app-api/takeout/v3/api-docs, /v3/api-docs
       x-forwarded:
         prefix-enabled: false # 避免 Swagger 重复带上额外的 /admin-api/system 前缀
 
@@ -245,6 +258,9 @@ knife4j:
       - name: iot-server
         service-name: iot-server
         url: /admin-api/iot/v3/api-docs
+      - name: takeout-server
+        service-name: takeout-server
+        url: /admin-api/takeout/v3/api-docs
 
 --- #################### 芋道相关配置 ####################
 

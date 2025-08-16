@@ -2,12 +2,16 @@ package cn.iocoder.yudao.module.takeout.dal.dataobject.dish;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 外卖菜品 DO
@@ -53,7 +57,8 @@ public class DishDO extends BaseDO {
     /**
      * 封面图URL数组（JSON格式）
      */
-    private String coverImages;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<String> coverImages;
 
     /**
      * 菜品描述
@@ -114,6 +119,7 @@ public class DishDO extends BaseDO {
     /**
      * 每百克热量值
      */
+    @TableField("heat_per_100g")
     private Integer heatPer100g;
 
     /**
@@ -169,6 +175,22 @@ public class DishDO extends BaseDO {
     /**
      * 缓存评分统计（JSON格式）
      */
-    private String cachedRating;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private Map<String, String> cachedRating;
+
+    /**
+     * 点赞数量
+     */
+    private Integer likeCount;
+
+    /**
+     * 踩数量
+     */
+    private Integer dislikeCount;
+
+    /**
+     * 平均评分（1.00-5.00分）
+     */
+    private BigDecimal averageRating;
 
 }

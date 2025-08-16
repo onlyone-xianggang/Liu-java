@@ -75,4 +75,20 @@ public interface MerchantService {
      */
     void validateMerchantExists(Long id);
 
+    /**
+     * 根据店主用户ID获取商家列表
+     *
+     * @param ownerUserId 店主用户ID
+     * @return 商家列表
+     */
+    List<MerchantDO> getMerchantsByOwnerUserId(Long ownerUserId);
+
+    /**
+     * 更新商家营业状态
+     *
+     * @param merchantId 商家ID
+     * @param status 营业状态（1营业/0歇业）
+     */
+    void updateBusinessStatus(Long merchantId, Integer status);
+
 }

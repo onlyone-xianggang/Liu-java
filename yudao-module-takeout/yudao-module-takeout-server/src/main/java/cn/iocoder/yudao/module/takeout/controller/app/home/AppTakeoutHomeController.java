@@ -1,0 +1,275 @@
+package cn.iocoder.yudao.module.takeout.controller.app.home;
+
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.module.takeout.controller.app.home.vo.*;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.category.CategoryDO;
+import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
+import cn.iocoder.yudao.module.takeout.service.dish.DishService;
+import cn.iocoder.yudao.module.takeout.service.category.CategoryService;
+import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.annotation.Resource;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+
+/**
+ * 用户 App - 首页数据
+ *
+ * @author 芋道源码
+ */
+@Tag(name = "用户 App - 首页数据")
+@RestController
+@RequestMapping("/takeout/home")
+@Validated
+@Slf4j
+public class AppTakeoutHomeController {
+
+    @Resource
+    private HomepageConfigService homepageConfigService;
+
+    @Resource
+    private DishService dishService;
+
+    @Resource
+    private CategoryService categoryService;
+
+    @Resource
+    private MerchantAnnouncementService merchantAnnouncementService;
+
+    @GetMapping("/data")
+    @Operation(summary = "获取首页数据")
+    public CommonResult<AppHomeDataRespVO> getHomeData() {
+        AppHomeDataRespVO respVO = new AppHomeDataRespVO();
+        
+        // 获取轮播图
+        respVO.setImgList(getCarouselImages());
+        
+        // 获取通知
+        respVO.setNotice(getLatestNotice());
+        
+        // 获取精选菜系
+        respVO.setSelectedCuisineList(getSelectedCuisinesInternal());
+        
+        // 获取今日推荐
+        respVO.setRecommendationList(getTodayRecommendations());
+        
+        return success(respVO);
+    }
+
+    @GetMapping("/carousel")
+    @Operation(summary = "获取轮播图列表")
+    public CommonResult<List<String>> getCarousel() {
+        List<String> carouselList = getCarouselImages();
+        return success(carouselList);
+    }
+
+    @GetMapping("/notice")
+    @Operation(summary = "获取最新通知")
+    public CommonResult<String> getNotice() {
+        String notice = getLatestNotice();
+        return success(notice);
+    }
+
+    @GetMapping("/selected-cuisines")
+    @Operation(summary = "获取精选菜系")
+    public CommonResult<List<AppSelectedCuisineRespVO>> getSelectedCuisines() {
+        List<AppSelectedCuisineRespVO> cuisineList = getSelectedCuisinesInternal();
+        return success(cuisineList);
+    }
+
+    @GetMapping("/recommendations")
+    @Operation(summary = "获取今日推荐")
+    public CommonResult<List<AppRecommendationRespVO>> getRecommendations() {
+        List<AppRecommendationRespVO> recommendationList = getTodayRecommendations();
+        return success(recommendationList);
+    }
+
+    // ==================== 私有方法 ====================
+
+    /**
+     * 获取轮播图
+     */
+    private List<String> getCarouselImages() {
+        try {
+            // TODO: 实现根据类型获取配置的方法，暂时返回默认数据
+            log.warn("getHomepageConfigListByType 方法需要实现");
+            // List<HomepageConfigDO> configList = homepageConfigService.getHomepageConfigListByType("CAROUSEL");
+            // 暂时返回默认轮播图
+            return List.of(
+                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg",
+                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg",
+                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg"
+            );
+            /* 
+            return configList.stream()
+                    .filter(config -> config.getStatus() == 1) // 只返回启用的配置
+                    .sorted((a, b) -> Integer.compare(a.getSort(), b.getSort())) // 按排序升序
+                    .map(config -> {
+                        // 从configData中解析图片URL
+                        return parseImageUrlFromConfig(config.getConfigData());
+                    })
+                    .filter(url -> url != null && !url.isEmpty())
+                    .collect(Collectors.toList());
+            */
+        } catch (Exception e) {
+            log.error("获取轮播图失败", e);
+            // 返回默认轮播图
+            return List.of(
+                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg",
+                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg",
+                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg"
+            );
+        }
+    }
+
+    /**
+     * 获取最新通知
+     */
+    private String getLatestNotice() {
+        try {
+            // TODO: 实现获取最新公告的方法，暂时返回默认通知
+            log.warn("getLatestActiveAnnouncements 方法需要实现");
+            // List<MerchantAnnouncementDO> announcementList = merchantAnnouncementService.getLatestActiveAnnouncements(1);
+            // if (!announcementList.isEmpty()) {
+            //     MerchantAnnouncementDO latestAnnouncement = announcementList.get(0);
+            //     return latestAnnouncement.getTitle() + " - " + latestAnnouncement.getContent();
+            // }
+        } catch (Exception e) {
+            log.error("获取最新通知失败", e);
+        }
+        
+        // 返回默认通知
+        return "重大消息，本店铺今日开业活动，今日凡在本店定餐的客户一律8.8折，活动时限为三天，另外，抽奖折扣卷等同时生效~！";
+    }
+
+    /**
+     * 获取精选菜系（内部方法）
+     */
+    private List<AppSelectedCuisineRespVO> getSelectedCuisinesInternal() {
+        try {
+            // 获取热门分类（前3个）
+            List<CategoryDO> categoryList = categoryService.getPopularCategories(3);
+            return categoryList.stream()
+                    .map(category -> {
+                        AppSelectedCuisineRespVO cuisineVO = new AppSelectedCuisineRespVO();
+                        cuisineVO.setId(category.getId());
+                        cuisineVO.setCuisine(category.getId().intValue());
+                        cuisineVO.setImg(category.getImageUrl() != null ? category.getImageUrl() : getDefaultCategoryImage());
+                        cuisineVO.setName(category.getName());
+                        return cuisineVO;
+                    })
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("获取精选菜系失败", e);
+            // 返回默认精选菜系
+            return getDefaultSelectedCuisines();
+        }
+    }
+
+    /**
+     * 获取今日推荐
+     */
+    private List<AppRecommendationRespVO> getTodayRecommendations() {
+        try {
+            // 获取推荐菜品（前3个）
+            List<DishDO> dishList = dishService.getRecommendedDishes(3);
+            return dishList.stream()
+                    .map(dish -> {
+                        AppRecommendationRespVO recommendationVO = new AppRecommendationRespVO();
+                        recommendationVO.setId(dish.getId());
+                        recommendationVO.setName(dish.getName());
+                        recommendationVO.setCuisine(dish.getMerchantCuisineId() != null ? dish.getMerchantCuisineId().intValue() : 1);
+                        recommendationVO.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
+                        recommendationVO.setImg(dish.getCoverImages() != null ? dish.getCoverImages() : getDefaultDishImage());
+                        // 使用标准价格，如果没有则使用饮品价格，转换为BigDecimal（单位：分转元）
+                        BigDecimal price = null;
+                        if (dish.getStandardPrice() != null) {
+                            price = new BigDecimal(dish.getStandardPrice()).divide(new BigDecimal(100));
+                        } else if (dish.getBeveragePrice() != null) {
+                            price = new BigDecimal(dish.getBeveragePrice()).divide(new BigDecimal(100));
+                        } else {
+                            price = new BigDecimal("0.00");
+                        }
+                        recommendationVO.setPrice(price);
+                        return recommendationVO;
+                    })
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("获取今日推荐失败", e);
+            // 返回默认今日推荐
+            return getDefaultTodayRecommendations();
+        }
+    }
+
+
+
+    /**
+     * 获取默认分类图片
+     */
+    private String getDefaultCategoryImage() {
+        return "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg";
+    }
+
+    /**
+     * 获取默认菜品图片
+     */
+    private String getDefaultDishImage() {
+        return "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg";
+    }
+
+    /**
+     * 获取默认精选菜系
+     */
+    private List<AppSelectedCuisineRespVO> getDefaultSelectedCuisines() {
+        return List.of(
+            createDefaultCuisine(1L, 1, "川菜", "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg"),
+            createDefaultCuisine(2L, 2, "粤菜", "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg"),
+            createDefaultCuisine(3L, 3, "湘菜", "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg")
+        );
+    }
+
+    /**
+     * 获取默认今日推荐
+     */
+    private List<AppRecommendationRespVO> getDefaultTodayRecommendations() {
+        return List.of(
+            createDefaultRecommendation(1L, "麻婆斗虎", 2, "这个不能吃七，也不能吃六。", "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg"),
+            createDefaultRecommendation(2L, "罗波杆炒汇哥肉", 2, "汇集罗波杆全身精华，附带猪肉的清香。", "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg"),
+            createDefaultRecommendation(3L, "麻又爽花椒机", 2, "又麻又辣，好七到不得了。", "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg")
+        );
+    }
+
+    /**
+     * 创建默认精选菜系VO
+     */
+    private AppSelectedCuisineRespVO createDefaultCuisine(Long id, Integer cuisine, String name, String img) {
+        AppSelectedCuisineRespVO cuisineVO = new AppSelectedCuisineRespVO();
+        cuisineVO.setId(id);
+        cuisineVO.setCuisine(cuisine);
+        cuisineVO.setName(name);
+        cuisineVO.setImg(img);
+        return cuisineVO;
+    }
+
+    /**
+     * 创建默认今日推荐VO
+     */
+    private AppRecommendationRespVO createDefaultRecommendation(Long id, String name, Integer cuisine, String prompt, String img) {
+        AppRecommendationRespVO recommendationVO = new AppRecommendationRespVO();
+        recommendationVO.setId(id);
+        recommendationVO.setName(name);
+        recommendationVO.setCuisine(cuisine);
+        recommendationVO.setPrompt(prompt);
+        recommendationVO.setImg(img);
+        return recommendationVO;
+    }
+}

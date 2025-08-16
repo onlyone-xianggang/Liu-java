@@ -66,4 +66,20 @@ public interface DishMapper extends BaseMapperX<DishDO> {
         return selectCount(DishDO::getMerchantId, merchantId);
     }
 
+    /**
+     * 查询全局推荐菜品列表（不限制商家）
+     *
+     * @param limit 限制数量
+     * @return 推荐菜品列表
+     */
+    default List<DishDO> selectGlobalRecommendedList(Integer limit) {
+        return selectList(new LambdaQueryWrapperX<DishDO>()
+                .eq(DishDO::getStatus, 1) // 只查询上架的
+                .in(DishDO::getCategory, 2, 3) // 推荐、精选
+                .orderByDesc(DishDO::getCategory)
+                .orderByDesc(DishDO::getRating)
+                .orderByDesc(DishDO::getMonthlySales)
+                .last("LIMIT " + limit));
+    }
+
 }

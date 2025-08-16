@@ -6,6 +6,7 @@ import lombok.Data;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.util.List;
 
 @Schema(description = "管理后台 - 外卖取餐点新增/修改 Request VO")
 @Data
@@ -39,7 +40,7 @@ public class DeliveryPointSaveReqVO {
     private String addressDetail;
 
     @Schema(description = "场景图片URL数组", example = "[\"url1\", \"url2\"]")
-    private String sceneImages;
+    private List<String> sceneImages;
 
     @Schema(description = "纬度", requiredMode = Schema.RequiredMode.REQUIRED, example = "39.9042")
     @NotNull(message = "纬度不能为空")

@@ -202,4 +202,14 @@ public class DishServiceImpl implements DishService {
                 id, dish.getName(), quantity);
     }
 
+    @Override
+    public List<DishDO> getRecommendedDishes(Integer limit) {
+        if (limit == null || limit <= 0) {
+            limit = 10; // 默认10个
+        }
+        
+        // 获取全局推荐菜品（状态为上架且推荐的菜品）
+        return dishMapper.selectGlobalRecommendedList(limit);
+    }
+
 }

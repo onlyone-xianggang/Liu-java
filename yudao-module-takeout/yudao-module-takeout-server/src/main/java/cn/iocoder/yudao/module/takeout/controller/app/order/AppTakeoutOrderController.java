@@ -6,9 +6,11 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.controller.app.order.vo.*;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
 import cn.iocoder.yudao.module.takeout.service.order.OrderService;
+import cn.iocoder.yudao.module.takeout.service.order.OrderLikeService;
 import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderLikeDO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +36,9 @@ public class AppTakeoutOrderController {
 
     @Resource
     private OrderService orderService;
+
+    @Resource
+    private OrderLikeService orderLikeService;
 
     @Resource
     private DishInventoryService dishInventoryService;
@@ -227,6 +233,67 @@ public class AppTakeoutOrderController {
         
         orderService.deleteOrder(id);
         return success(true);
+    }
+
+    @PostMapping("/like")
+    @Operation(summary = "订单点赞/踩")
+    @Parameter(name = "orderId", description = "订单ID", required = true, example = "1024")
+    @Parameter(name = "likeType", description = "操作类型（1点赞/2踩）", required = true, example = "1")
+    @Parameter(name = "rating", description = "评分（1.0-5.0分）", example = "4.5")
+    @Parameter(name = "comment", description = "评价内容", example = "味道不错，服务很好！")
+    public CommonResult<Boolean> likeOrder(
+            @RequestParam("orderId") Long orderId,
+            @RequestParam("likeType") Integer likeType,
+            @RequestParam(value = "rating", required = false) BigDecimal rating,
+            @RequestParam(value = "comment", required = false) String comment) {
+        
+        Long userId = getLoginUserId();
+        
+        try {
+            boolean success = orderLikeService.likeOrder(orderId, userId, likeType, rating, comment);
+            return success(success);
+        } catch (Exception e) {
+            log.error("订单点赞失败，订单ID: {}, 用户ID: {}, 操作类型: {}", orderId, userId, likeType, e);
+            return success(false);
+        }
+    }
+
+    @DeleteMapping("/unlike")
+    @Operation(summary = "取消点赞/踩")
+    @Parameter(name = "orderId", description = "订单ID", required = true, example = "1024")
+    public CommonResult<Boolean> unlikeOrder(@RequestParam("orderId") Long orderId) {
+        Long userId = getLoginUserId();
+        
+        try {
+            boolean success = orderLikeService.unlikeOrder(orderId, userId);
+            return success(success);
+        } catch (Exception e) {
+            log.error("取消订单点赞失败，订单ID: {}, 用户ID: {}", orderId, userId, e);
+            return success(false);
+        }
+    }
+
+    @GetMapping("/like-status")
+    @Operation(summary = "获取订单点赞状态")
+    @Parameter(name = "orderId", description = "订单ID", required = true, example = "1024")
+    public CommonResult<Map<String, Object>> getOrderLikeStatus(@RequestParam("orderId") Long orderId) {
+        Long userId = getLoginUserId();
+        
+        OrderDO order = orderService.getOrder(orderId);
+        if (order == null || !order.getUserId().equals(userId)) {
+            return success(Map.of("hasLiked", false, "likeType", 0, "rating", null));
+        }
+        
+        OrderLikeDO orderLike = orderLikeService.getUserOrderLikeStatus(orderId, userId);
+        
+        Map<String, Object> result = Map.of(
+            "hasLiked", orderLike != null,
+            "likeType", orderLike != null ? orderLike.getLikeType() : 0,
+            "rating", orderLike != null ? orderLike.getRating() : null,
+            "comment", orderLike != null ? orderLike.getComment() : null
+        );
+        
+        return success(result);
     }
 
 }
