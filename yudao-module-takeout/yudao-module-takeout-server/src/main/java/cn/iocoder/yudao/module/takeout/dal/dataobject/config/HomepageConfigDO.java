@@ -2,9 +2,13 @@ package cn.iocoder.yudao.module.takeout.dal.dataobject.config;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
+
+import java.util.Map;
 
 /**
  * 首页配置 DO
@@ -37,7 +41,8 @@ public class HomepageConfigDO extends BaseDO {
     /**
      * 配置数据（JSON格式）
      */
-    private String configData;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private Map<String, Object> configData;
     /**
      * 排序序号
      */

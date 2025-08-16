@@ -189,7 +189,12 @@ public class AppTakeoutHomeController {
                         recommendationVO.setName(dish.getName());
                         recommendationVO.setCuisine(dish.getMerchantCuisineId() != null ? dish.getMerchantCuisineId().intValue() : 1);
                         recommendationVO.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
-                        recommendationVO.setImg(dish.getCoverImages() != null ? dish.getCoverImages() : getDefaultDishImage());
+                        // 设置菜品图片（取第一张图片，如果没有则使用默认图片）
+                        if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
+                            recommendationVO.setImg(dish.getCoverImages().get(0));
+                        } else {
+                            recommendationVO.setImg(getDefaultDishImage());
+                        }
                         // 使用标准价格，如果没有则使用饮品价格，转换为BigDecimal（单位：分转元）
                         BigDecimal price = null;
                         if (dish.getStandardPrice() != null) {

@@ -24,31 +24,6 @@ public class AppShopkeeperDeliveryPointCreateReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
-    @Schema(description = "取餐点名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "一号食堂")
-    @NotBlank(message = "取餐点名称不能为空")
-    @Length(max = 100, message = "取餐点名称长度不能超过100个字符")
-    private String name;
-
-    @Schema(description = "详细地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "教学楼一层大厅")
-    @NotBlank(message = "详细地址不能为空")
-    @Length(max = 200, message = "详细地址长度不能超过200个字符")
-    private String address;
-
-    @Schema(description = "联系电话", example = "13800138000")
-    @Length(max = 20, message = "联系电话长度不能超过20个字符")
-    private String contactPhone;
-
-    @Schema(description = "备注信息", example = "工作日12:00-13:00可取餐")
-    @Length(max = 500, message = "备注信息长度不能超过500个字符")
-    private String remark;
-
-    @Schema(description = "状态（1启用/0禁用）", example = "1")
-    private Integer status = 1; // 默认启用
-
-    @Schema(description = "排序", example = "1")
-    private Integer sort = 0;
-
-
     @Schema(description = "取餐点名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "三里屯店")
     @NotEmpty(message = "取餐点名称不能为空")
     private String pointName;
@@ -82,5 +57,15 @@ public class AppShopkeeperDeliveryPointCreateReqVO {
 
     @Schema(description = "营业时间段", example = "11:40~12:30,17:50~18:20")
     private String openHours;
+
+    @Schema(description = "联系电话", example = "13800138000")
+    private String contactPhone;
+
+    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "状态不能为空")
+    private Integer status;
+
+    @Schema(description = "排序序号", example = "1")
+    private Integer sortOrder;
 
 }

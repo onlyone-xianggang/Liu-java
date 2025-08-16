@@ -3,8 +3,8 @@ package cn.iocoder.yudao.module.takeout.controller.admin.config.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.util.Map;
 
 @Schema(description = "管理后台 - 首页配置新增/修改 Request VO")
 @Data
@@ -23,8 +23,8 @@ public class HomepageConfigSaveReqVO {
 
     @Schema(description = "配置数据（JSON格式）", requiredMode = Schema.RequiredMode.REQUIRED, 
             example = "{\"images\":[{\"url\":\"xxx\",\"link\":\"yyy\"}]}")
-    @NotBlank(message = "配置数据不能为空")
-    private String configData;
+    @NotNull(message = "配置数据不能为空")
+    private Map<String, Object> configData;
 
     @Schema(description = "排序序号", example = "10")
     private Integer sortOrder;

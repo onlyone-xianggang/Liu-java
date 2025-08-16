@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Schema(description = "管理后台 - 首页配置 Response VO")
 @Data
@@ -20,7 +21,7 @@ public class HomepageConfigRespVO {
 
     @Schema(description = "配置数据（JSON格式）", requiredMode = Schema.RequiredMode.REQUIRED, 
             example = "{\"images\":[{\"url\":\"xxx\",\"link\":\"yyy\"}]}")
-    private String configData;
+    private Map<String, Object> configData;
 
     @Schema(description = "排序序号", example = "10")
     private Integer sortOrder;

@@ -44,7 +44,8 @@ public class HomepageConfigServiceImpl implements HomepageConfigService {
         // 校验商家是否存在
         merchantService.validateMerchantExists(createReqVO.getMerchantId());
         // 校验配置数据格式
-        if (!validateConfigData(createReqVO.getConfigType(), createReqVO.getConfigData())) {
+        String configDataJson = JSONUtil.toJsonStr(createReqVO.getConfigData());
+        if (!validateConfigData(createReqVO.getConfigType(), configDataJson)) {
             throw new IllegalArgumentException("配置数据格式不正确");
         }
 
@@ -68,7 +69,8 @@ public class HomepageConfigServiceImpl implements HomepageConfigService {
         // 校验商家是否存在
         merchantService.validateMerchantExists(updateReqVO.getMerchantId());
         // 校验配置数据格式
-        if (!validateConfigData(updateReqVO.getConfigType(), updateReqVO.getConfigData())) {
+        String configDataJson = JSONUtil.toJsonStr(updateReqVO.getConfigData());
+        if (!validateConfigData(updateReqVO.getConfigType(), configDataJson)) {
             throw new IllegalArgumentException("配置数据格式不正确");
         }
 
@@ -251,6 +253,25 @@ public class HomepageConfigServiceImpl implements HomepageConfigService {
         String title = config.getStr("title");
         String description = config.getStr("description");
         return title != null && description != null; // 标题和描述必填
+    }
+
+    /**
+     * 将JSON字符串转换为Map
+     */
+    private Map<String, Object> parseConfigDataString(String configDataStr) {
+        if (configDataStr == null || configDataStr.trim().isEmpty()) {
+            return new java.util.HashMap<>();
+        }
+        
+        try {
+            // 使用hutool的JSON工具解析
+            JSONObject jsonObject = JSONUtil.parseObj(configDataStr);
+            return jsonObject.toBean(Map.class);
+        } catch (Exception e) {
+            log.warn("解析配置数据JSON失败: {}", configDataStr, e);
+            // 返回空的Map作为默认值
+            return new java.util.HashMap<>();
+        }
     }
 
 }

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Schema(description = "管理后台 - 用户抽奖记录 Response VO")
 @Data
@@ -31,7 +32,7 @@ public class LotteryRecordRespVO {
     private Integer prizeValue;
 
     @Schema(description = "奖品详情（JSON格式）", example = "{\"couponId\":123}")
-    private String prizeDetail;
+    private Map<String, Object> prizeDetail;
 
     @Schema(description = "是否中奖（0未中奖/1中奖）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer isWinning;

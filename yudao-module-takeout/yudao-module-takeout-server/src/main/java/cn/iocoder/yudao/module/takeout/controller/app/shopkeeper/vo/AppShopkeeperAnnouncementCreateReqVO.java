@@ -30,12 +30,13 @@ public class AppShopkeeperAnnouncementCreateReqVO {
     @Length(max = 2000, message = "公告内容长度不能超过2000个字符")
     private String content;
 
-    @Schema(description = "公告类型（1普通公告/2紧急公告/3优惠公告）", example = "1")
-    private Integer type = 1; // 默认普通公告
+    @Schema(description = "公告图片URL", example = "https://example.com/image.jpg")
+    private String imageUrl;
 
-    @Schema(description = "状态（1启用/0禁用）", example = "1")
-    private Integer status = 1; // 默认启用
+    @Schema(description = "状态（0禁用/1启用）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "状态不能为空")
+    private Integer status;
 
-    @Schema(description = "排序", example = "1")
-    private Integer sort = 0;
+    @Schema(description = "排序序号", example = "10")
+    private Integer sortOrder;
 }

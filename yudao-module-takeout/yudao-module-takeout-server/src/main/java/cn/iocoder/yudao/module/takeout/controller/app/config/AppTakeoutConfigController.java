@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -205,42 +206,39 @@ public class AppTakeoutConfigController {
     }
 
     /**
-     * 从JSON配置数据中解析字符串值
+     * 从Map配置数据中解析字符串值
      */
-    private String parseConfigData(String configData, String key, String defaultValue) {
-        // 这里简化处理，实际应该使用JSON库解析
-        if (configData == null || configData.isEmpty()) {
+    private String parseConfigData(Map<String, Object> configData, String key, String defaultValue) {
+        if (configData == null) {
             return defaultValue;
         }
-        // 简单的JSON解析（实际项目中应使用Jackson等库）
         try {
-            if (configData.contains("\"" + key + "\"")) {
-                String searchKey = "\"" + key + "\":\"";
-                int start = configData.indexOf(searchKey);
-                if (start != -1) {
-                    start += searchKey.length();
-                    int end = configData.indexOf("\"", start);
-                    if (end != -1) {
-                        return configData.substring(start, end);
-                    }
-                }
+            Object value = configData.get(key);
+            return value != null ? value.toString() : defaultValue;
+        } catch (Exception e) {
+            log.warn("解析配置数据失败: {}", configData, e);
+            return defaultValue;
+        }
+    }
+
+    /**
+     * 从Map配置数据中解析整数值
+     */
+    private Integer parseConfigDataInt(Map<String, Object> configData, String key, Integer defaultValue) {
+        if (configData == null) {
+            return defaultValue;
+        }
+        try {
+            Object value = configData.get(key);
+            if (value instanceof Number) {
+                return ((Number) value).intValue();
+            } else if (value instanceof String) {
+                return Integer.parseInt((String) value);
             }
         } catch (Exception e) {
             log.warn("解析配置数据失败: {}", configData, e);
         }
         return defaultValue;
-    }
-
-    /**
-     * 从JSON配置数据中解析整数值
-     */
-    private Integer parseConfigDataInt(String configData, String key, Integer defaultValue) {
-        String value = parseConfigData(configData, key, String.valueOf(defaultValue));
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException e) {
-            return defaultValue;
-        }
     }
 
 }

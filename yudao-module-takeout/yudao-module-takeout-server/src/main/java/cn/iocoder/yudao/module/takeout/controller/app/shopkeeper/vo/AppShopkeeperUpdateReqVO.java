@@ -21,6 +21,9 @@ public class AppShopkeeperUpdateReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long id;
 
+    @Schema(description = "店主用户ID", hidden = true)
+    private Long ownerUserId; // 这个由系统自动设置，不需要前端传
+
     @Schema(description = "商家名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "美味餐厅")
     @NotBlank(message = "商家名称不能为空")
     @Length(max = 100, message = "商家名称长度不能超过100个字符")

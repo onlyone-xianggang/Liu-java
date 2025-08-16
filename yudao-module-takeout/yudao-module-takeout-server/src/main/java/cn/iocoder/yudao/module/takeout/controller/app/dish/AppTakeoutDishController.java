@@ -129,8 +129,9 @@ public class AppTakeoutDishController {
         
         // 设置封面图片（取第一张图片）
         if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
-            // 假设 coverImages 是 JSON 字符串，需要解析
-            respVO.setCoverImage(dish.getCoverImages()); // 这里需要根据实际存储格式调整
+            respVO.setCoverImage(dish.getCoverImages().get(0));
+        } else {
+            respVO.setCoverImage("");
         }
         
         // 获取今日库存信息
@@ -172,7 +173,9 @@ public class AppTakeoutDishController {
         
         // 设置封面图片（取第一张图片）
         if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
-            respVO.setCoverImage(dish.getCoverImages()); // 需要根据实际存储格式调整
+            respVO.setCoverImage(dish.getCoverImages());
+        } else {
+            respVO.setCoverImage(null);
         }
         
         // 检查今日库存

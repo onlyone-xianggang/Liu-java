@@ -80,7 +80,12 @@ public class AppTakeoutCartController {
             cartItem.setMerchantId(addReqVO.getMerchantId());
             cartItem.setDishId(addReqVO.getDishId());
             cartItem.setDishName(dish.getName());
-            cartItem.setCoverImage(dish.getCoverImages()); // 需要处理JSON格式
+            // 设置封面图片（取第一张图片）
+            if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
+                cartItem.setCoverImage(dish.getCoverImages().get(0));
+            } else {
+                cartItem.setCoverImage("");
+            }
             cartItem.setCount(addReqVO.getCount());
             cartItem.setPrice(addReqVO.getPrice());
             cartItem.setSpecType(addReqVO.getSpecType());

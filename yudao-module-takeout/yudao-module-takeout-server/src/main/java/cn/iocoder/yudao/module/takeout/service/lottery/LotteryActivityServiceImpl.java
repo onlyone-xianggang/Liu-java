@@ -4,7 +4,10 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryActivityPageReqVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryActivitySaveReqVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryActivityDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.LotteryActivityMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -142,6 +145,32 @@ public class LotteryActivityServiceImpl implements LotteryActivityService {
     private void validateTimeRange(LocalDateTime startTime, LocalDateTime endTime) {
         if (startTime.isAfter(endTime)) {
             throw exception(LOTTERY_ACTIVITY_TIME_INVALID);
+        }
+    }
+
+    /**
+     * 将JSON字符串转换为PrizeConfigDTO列表
+     */
+    private java.util.List<PrizeConfigDTO> parsePrizeConfigString(String prizeConfigStr) {
+        if (prizeConfigStr == null || prizeConfigStr.trim().isEmpty()) {
+            return new java.util.ArrayList<>();
+        }
+        
+        try {
+            ObjectMapper objectMapper = new ObjectMapper();
+            return objectMapper.readValue(prizeConfigStr, new TypeReference<java.util.List<PrizeConfigDTO>>() {});
+        } catch (Exception e) {
+            // 解析失败，返回默认配置
+            return java.util.List.of(
+                PrizeConfigDTO.builder()
+                    .prizeType("NONE")
+                    .prizeName("谢谢参与")
+                    .prizeValue(0)
+                    .probability(1000) // 100%
+                    .stock(-1)
+                    .status(1)
+                    .build()
+            );
         }
     }
 

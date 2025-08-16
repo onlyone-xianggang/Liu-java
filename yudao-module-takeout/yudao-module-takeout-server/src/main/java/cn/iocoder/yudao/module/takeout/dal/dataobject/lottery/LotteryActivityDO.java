@@ -2,11 +2,14 @@ package cn.iocoder.yudao.module.takeout.dal.dataobject.lottery;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 抽奖活动 DO
@@ -51,7 +54,8 @@ public class LotteryActivityDO extends BaseDO {
     /**
      * 奖品配置（JSON格式）
      */
-    private String prizeConfig;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<PrizeConfigDTO> prizeConfig;
     /**
      * 每日免费次数
      */

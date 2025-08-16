@@ -18,6 +18,9 @@ public class AppShopkeeperInfoRespVO {
     @Schema(description = "商家ID", example = "1")
     private Long id;
 
+    @Schema(description = "店主用户ID", example = "123")
+    private Long ownerUserId;
+
     @Schema(description = "商家名称", example = "美味餐厅")
     private String name;
 

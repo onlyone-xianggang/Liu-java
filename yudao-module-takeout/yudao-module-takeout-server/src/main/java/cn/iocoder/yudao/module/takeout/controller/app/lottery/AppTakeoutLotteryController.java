@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppLotteryPageR
 import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppWinnerRespVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryActivityDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryRecordDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO;
 import cn.iocoder.yudao.module.takeout.service.lottery.LotteryActivityService;
 import cn.iocoder.yudao.module.takeout.service.lottery.LotteryRecordService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -169,7 +170,38 @@ public class AppTakeoutLotteryController {
                 .id(1L)
                 .title("每日免费抽奖")
                 .description("每日免费抽奖活动，赢取精美奖品！规则：1.每天可免费抽奖3次 2.奖品包括优惠券、积分等 3.中奖后请及时使用")
-                .prizeConfig("{\"prizes\":[{\"name\":\"优惠券\",\"type\":\"1\"}]}")
+                .prizeConfig(List.of(
+                        PrizeConfigDTO.builder()
+                                .prizeType("COUPON")
+                                .prizeName("优惠券")
+                                .prizeValue(500) // 5元优惠券
+                                .probability(100) // 10%概率
+                                .stock(100)
+                                .prizeIcon("http://example.com/coupon.png")
+                                .description("5元优惠券")
+                                .status(1)
+                                .build(),
+                        PrizeConfigDTO.builder()
+                                .prizeType("POINTS")
+                                .prizeName("积分")
+                                .prizeValue(100) // 100积分
+                                .probability(200) // 20%概率
+                                .stock(200)
+                                .prizeIcon("http://example.com/points.png")
+                                .description("100积分奖励")
+                                .status(1)
+                                .build(),
+                        PrizeConfigDTO.builder()
+                                .prizeType("NONE")
+                                .prizeName("谢谢参与")
+                                .prizeValue(0)
+                                .probability(700) // 70%概率
+                                .stock(-1) // 无限
+                                .prizeIcon("http://example.com/thanks.png")
+                                .description("谢谢参与，下次再来")
+                                .status(1)
+                                .build()
+                ))
                 .dailyFreeCount(3)
                 .status(1)
                 .build();

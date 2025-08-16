@@ -199,62 +199,86 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     /**
      * 执行抽奖算法
      */
-    private PrizeResult executeLotteryAlgorithm(String prizeConfigJson) {
+    private PrizeResult executeLotteryAlgorithm(List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> prizeConfigList) {
         try {
-            JSONArray prizeArray = JSONUtil.parseArray(prizeConfigJson);
+            if (prizeConfigList == null || prizeConfigList.isEmpty()) {
+                return createDefaultPrizeResult();
+            }
             
-            // 生成随机数（0-100000，支持5位小数的概率）
-            int randomNumber = RandomUtil.randomInt(0, 100000);
+            // 过滤启用的奖品
+            List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> enabledPrizes = prizeConfigList.stream()
+                    .filter(prize -> prize.getStatus() != null && prize.getStatus() == 1)
+                    .collect(java.util.stream.Collectors.toList());
+                    
+            if (enabledPrizes.isEmpty()) {
+                return createDefaultPrizeResult();
+            }
+            
+            // 生成随机数（0-1000，支持千分比概率）
+            int randomNumber = cn.hutool.core.util.RandomUtil.randomInt(0, 1000);
             int currentRange = 0;
             
             // 遍历奖品配置，根据概率分布确定中奖结果
-            for (int i = 0; i < prizeArray.size(); i++) {
-                JSONObject prize = prizeArray.getJSONObject(i);
-                BigDecimal probability = prize.getBigDecimal("probability");
-                int range = probability.multiply(new BigDecimal("100000")).intValue();
+            for (cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO prize : enabledPrizes) {
+                Integer probability = prize.getProbability();
+                if (probability == null) {
+                    continue;
+                }
                 
-                if (randomNumber >= currentRange && randomNumber < currentRange + range) {
+                if (randomNumber >= currentRange && randomNumber < currentRange + probability) {
                     // 中奖了，检查库存
-                    Integer remainingCount = prize.getInt("remainingCount");
-                    if (remainingCount != null && remainingCount <= 0) {
+                    Integer stock = prize.getStock();
+                    if (stock != null && stock > 0 && stock <= 0) {
                         // 库存不足，继续下一个奖品
-                        currentRange += range;
+                        currentRange += probability;
                         continue;
                     }
                     
                     // 构造中奖结果
                     return PrizeResult.builder()
                             .winning(true)
-                            .prizeType(prize.getStr("type", "coupon"))
-                            .prizeName(prize.getStr("name"))
-                            .prizeValue(prize.getInt("value", 0))
-                            .prizeDetail(prize.toString())
+                            .prizeType(prize.getPrizeType() != null ? prize.getPrizeType() : "COUPON")
+                            .prizeName(prize.getPrizeName() != null ? prize.getPrizeName() : "奖品")
+                            .prizeValue(prize.getPrizeValue() != null ? prize.getPrizeValue() : 0)
+                            .prizeDetail(createPrizeDetailMap(prize))
                             .build();
                 }
                 
-                currentRange += range;
+                currentRange += probability;
             }
             
-            // 未中奖
-            return PrizeResult.builder()
-                    .winning(false)
-                    .prizeType("none")
-                    .prizeName("谢谢参与")
-                    .prizeValue(0)
-                    .prizeDetail("{}")
-                    .build();
+            return createDefaultPrizeResult();
                     
         } catch (Exception e) {
             log.error("[executeLotteryAlgorithm] 抽奖算法执行异常", e);
-            // 异常情况返回未中奖
-            return PrizeResult.builder()
-                    .winning(false)
-                    .prizeType("none")
-                    .prizeName("谢谢参与")
-                    .prizeValue(0)
-                    .prizeDetail("{}")
-                    .build();
+            return createDefaultPrizeResult();
         }
+    }
+
+    /**
+     * 创建默认未中奖结果
+     */
+    private PrizeResult createDefaultPrizeResult() {
+        return PrizeResult.builder()
+                .winning(false)
+                .prizeType("NONE")
+                .prizeName("谢谢参与")
+                .prizeValue(0)
+                .prizeDetail(new java.util.HashMap<>())
+                .build();
+    }
+
+    /**
+     * 创建奖品详情Map
+     */
+    private java.util.Map<String, Object> createPrizeDetailMap(cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO prize) {
+        java.util.Map<String, Object> detailMap = new java.util.HashMap<>();
+        detailMap.put("prizeType", prize.getPrizeType());
+        detailMap.put("prizeName", prize.getPrizeName());
+        detailMap.put("prizeValue", prize.getPrizeValue());
+        detailMap.put("description", prize.getDescription());
+        detailMap.put("prizeIcon", prize.getPrizeIcon());
+        return detailMap;
     }
 
     /**
@@ -309,7 +333,7 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         private String prizeType;
         private String prizeName;
         private Integer prizeValue;
-        private String prizeDetail;
+        private java.util.Map<String, Object> prizeDetail;
     }
 
 }

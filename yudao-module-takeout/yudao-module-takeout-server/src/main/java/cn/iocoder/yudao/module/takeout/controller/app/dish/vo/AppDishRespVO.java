@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Schema(description = "用户 App - 菜品信息 Response VO")
 @Data
@@ -19,7 +20,7 @@ public class AppDishRespVO {
     private String name;
 
     @Schema(description = "封面图片", example = "https://www.iocoder.cn/dish.jpg")
-    private String coverImage;
+    private List<String> coverImage;
 
     @Schema(description = "菜品描述", example = "经典川菜，香辣下饭")
     private String description;

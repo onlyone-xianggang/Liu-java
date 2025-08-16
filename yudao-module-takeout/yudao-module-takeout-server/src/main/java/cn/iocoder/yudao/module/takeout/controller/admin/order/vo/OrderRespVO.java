@@ -4,9 +4,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import cn.idev.excel.annotation.ExcelIgnoreUnannotated;
 import cn.idev.excel.annotation.ExcelProperty;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderItemDTO;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "管理后台 - 外卖订单 Response VO")
 @Data
@@ -42,7 +44,7 @@ public class OrderRespVO {
     private LocalDate expectedDate;
 
     @Schema(description = "商品清单", requiredMode = Schema.RequiredMode.REQUIRED)
-    private String items;
+    private List<OrderItemDTO> items;
 
     @Schema(description = "原始金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "10000")
     @ExcelProperty("原始金额(分)")

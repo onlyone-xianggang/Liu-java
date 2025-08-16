@@ -2,10 +2,13 @@ package cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "管理后台 - 抽奖活动新增/修改 Request VO")
 @Data
@@ -33,8 +36,8 @@ public class LotteryActivitySaveReqVO {
     private LocalDateTime endTime;
 
     @Schema(description = "奖品配置（JSON格式）", requiredMode = Schema.RequiredMode.REQUIRED, example = "[{\"name\":\"一等奖\",\"probability\":0.01,\"count\":10}]")
-    @NotBlank(message = "奖品配置不能为空")
-    private String prizeConfig;
+    @NotEmpty(message = "奖品配置不能为空")
+    private List<PrizeConfigDTO> prizeConfig;
 
     @Schema(description = "每日免费次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "每日免费次数不能为空")

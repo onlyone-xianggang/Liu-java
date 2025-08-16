@@ -2,13 +2,16 @@ package cn.iocoder.yudao.module.takeout.dal.dataobject.order;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 外卖订单 DO
@@ -64,7 +67,8 @@ public class OrderDO extends BaseDO {
     /**
      * 商品清单（JSON格式）
      */
-    private String items;
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<OrderItemDTO> items;
 
     /**
      * 原始金额（分）

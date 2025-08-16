@@ -19,6 +19,10 @@ public class AppShopkeeperAnnouncementUpdateReqVO {
     @NotNull(message = "公告ID不能为空")
     private Long id;
 
+    @Schema(description = "商家ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "商家ID不能为空")
+    private Long merchantId;
+
     @Schema(description = "公告标题", example = "今日特价优惠")
     @Length(max = 200, message = "公告标题长度不能超过200个字符")
     private String title;
@@ -27,12 +31,12 @@ public class AppShopkeeperAnnouncementUpdateReqVO {
     @Length(max = 2000, message = "公告内容长度不能超过2000个字符")
     private String content;
 
-    @Schema(description = "公告类型（1普通公告/2紧急公告/3优惠公告）", example = "1")
-    private Integer type;
+    @Schema(description = "公告图片URL", example = "https://example.com/image.jpg")
+    private String imageUrl;
 
-    @Schema(description = "状态（1启用/0禁用）", example = "1")
+    @Schema(description = "状态（0禁用/1启用）", example = "1")
     private Integer status;
 
-    @Schema(description = "排序", example = "1")
-    private Integer sort;
+    @Schema(description = "排序序号", example = "10")
+    private Integer sortOrder;
 }

@@ -2,8 +2,10 @@ package cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "管理后台 - 抽奖活动 Response VO")
 @Data
@@ -28,7 +30,7 @@ public class LotteryActivityRespVO {
     private LocalDateTime endTime;
 
     @Schema(description = "奖品配置（JSON格式）", requiredMode = Schema.RequiredMode.REQUIRED, example = "[{\"name\":\"一等奖\",\"probability\":0.01,\"count\":10}]")
-    private String prizeConfig;
+    private List<PrizeConfigDTO> prizeConfig;
 
     @Schema(description = "每日免费次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer dailyFreeCount;
