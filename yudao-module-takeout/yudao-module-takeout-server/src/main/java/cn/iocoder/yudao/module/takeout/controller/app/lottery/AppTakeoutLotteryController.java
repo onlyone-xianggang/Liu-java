@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppLotteryResul
 import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppLotteryRulesRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppLotteryPageReqVO;
 import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppWinnerRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.lottery.vo.AppLotteryConfigRespVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryActivityDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryRecordDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO;
@@ -41,6 +42,49 @@ public class AppTakeoutLotteryController {
 
     @Resource
     private LotteryRecordService lotteryRecordService;
+
+    @GetMapping("/config")
+    @Operation(summary = "获得抽奖配置")
+    public CommonResult<AppLotteryConfigRespVO> getLotteryConfig() {
+        Long userId = getLoginUserId();
+        
+        try {
+            // 获取当前有效的活动
+            LotteryActivityDO activity = getActiveActivity();
+            if (activity == null) {
+                return success(createDefaultLotteryConfig());
+            }
+            
+            // 获取用户今日剩余次数
+            int todayCount = getTodayDrawCount(userId);
+            int remainingChances = Math.max(0, activity.getDailyFreeCount() - todayCount);
+            
+            // 构建奖项列表
+            List<AppLotteryConfigRespVO.LotteryAward> awards = activity.getPrizeConfig().stream()
+                    .map(this::buildLotteryAward)
+                    .toList();
+            
+            // 构建规则列表
+            List<AppLotteryConfigRespVO.LotteryRule> rules = buildLotteryRules();
+            
+            AppLotteryConfigRespVO config = AppLotteryConfigRespVO.builder()
+                    .activityId(activity.getId())
+                    .activityName(activity.getTitle())
+                    .awards(awards)
+                    .rules(rules)
+                    .remainingChances(remainingChances)
+                    .totalChances(activity.getDailyFreeCount())
+                    .nextFreeTime(calculateNextFreeTime(userId))
+                    .status(activity.getStatus())
+                    .build();
+            
+            return success(config);
+            
+        } catch (Exception e) {
+            log.error("获取抽奖配置失败，用户ID: {}", userId, e);
+            return success(createDefaultLotteryConfig());
+        }
+    }
 
     @PostMapping("/draw")
     @Operation(summary = "参与抽奖")
@@ -254,13 +298,109 @@ public class AppTakeoutLotteryController {
     }
 
     /**
+     * 构建抽奖奖项
+     */
+    private AppLotteryConfigRespVO.LotteryAward buildLotteryAward(PrizeConfigDTO prizeConfig) {
+        return AppLotteryConfigRespVO.LotteryAward.builder()
+                .id(prizeConfig.hashCode()) // 使用hashCode作为ID
+                .label(prizeConfig.getPrizeName())
+                .type(prizeConfig.getPrizeType())
+                .value(prizeConfig.getPrizeValue())
+                .probability(prizeConfig.getProbability())
+                .stock(prizeConfig.getStock())
+                .icon(prizeConfig.getPrizeIcon())
+                .build();
+    }
+
+    /**
+     * 构建抽奖规则列表
+     */
+    private List<AppLotteryConfigRespVO.LotteryRule> buildLotteryRules() {
+        List<AppLotteryConfigRespVO.LotteryRule> rules = new ArrayList<>();
+        rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
+                .id(1)
+                .text("1. 每人每天一次免费抽奖机会，使用完后可观看广告获取抽奖机会;")
+                .build());
+        rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
+                .id(2)
+                .text("2. 奖品以卡券的形式发放至个人卡券包，下单时可选择使用对应的卡券;")
+                .build());
+        rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
+                .id(3)
+                .text("3. 卡券有效期均为3天（72小时），过期自动作废，作废24小时后消失;")
+                .build());
+        rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
+                .id(4)
+                .text("4. 最终解释权归主办方所有;")
+                .build());
+        return rules;
+    }
+
+    /**
+     * 计算下次免费时间
+     */
+    private LocalDateTime calculateNextFreeTime(Long userId) {
+        // 简化实现：如果今日已用完免费次数，返回明天0点
+        int todayCount = getTodayDrawCount(userId);
+        if (todayCount >= 3) {
+            return LocalDateTime.now().plusDays(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        }
+        return null; // 仍有免费次数
+    }
+
+    /**
+     * 创建默认抽奖配置
+     */
+    private AppLotteryConfigRespVO createDefaultLotteryConfig() {
+        List<AppLotteryConfigRespVO.LotteryAward> awards = new ArrayList<>();
+        awards.add(AppLotteryConfigRespVO.LotteryAward.builder()
+                .id(1)
+                .label("12元现金券")
+                .type("COUPON")
+                .value(1200)
+                .probability(100)
+                .stock(100)
+                .icon("http://example.com/coupon.png")
+                .build());
+        awards.add(AppLotteryConfigRespVO.LotteryAward.builder()
+                .id(5)
+                .label("谢谢参与")
+                .type("NONE")
+                .value(0)
+                .probability(700)
+                .stock(-1)
+                .icon("http://example.com/thanks.png")
+                .build());
+
+        return AppLotteryConfigRespVO.builder()
+                .activityId(1L)
+                .activityName("幸运大转盘")
+                .awards(awards)
+                .rules(buildLotteryRules())
+                .remainingChances(1)
+                .totalChances(3)
+                .nextFreeTime(null)
+                .status(1)
+                .build();
+    }
+
+    /**
      * 构建中奖者响应VO
      */
     private AppWinnerRespVO buildWinnerRespVO(LotteryRecordDO record) {
         AppWinnerRespVO winner = new AppWinnerRespVO();
+        winner.setId(record.getId());
         winner.setUserNickname(maskUserNickname(record.getUserId()));
         winner.setPrizeName(record.getPrizeName());
+        winner.setPrizeType(Integer.valueOf(record.getPrizeType()));
         winner.setWinTime(record.getCreateTime());
+        
+        // 设置前端期望字段
+        winner.setName(maskUserNickname(record.getUserId()));
+        winner.setImg(List.of("http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6e6abae0e89c7088bed1db20dfd30f713fd3fdf74bb8df3247fa46c2a29afd0c.jpg"));
+        winner.setWinningName(record.getPrizeName());
+        winner.setWinningTime(record.getCreateTime().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+        
         return winner;
     }
 

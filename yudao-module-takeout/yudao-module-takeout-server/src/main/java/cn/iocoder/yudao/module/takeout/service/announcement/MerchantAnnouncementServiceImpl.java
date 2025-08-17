@@ -100,6 +100,11 @@ public class MerchantAnnouncementServiceImpl implements MerchantAnnouncementServ
     }
 
     @Override
+    public List<MerchantAnnouncementDO> getLatestActiveAnnouncements(Integer limit) {
+        return merchantAnnouncementMapper.selectLatestActiveAnnouncements(limit);
+    }
+
+    @Override
     public void updateAnnouncementStatus(Long id, Integer status) {
         // 校验存在
         validateMerchantAnnouncementExists(id);

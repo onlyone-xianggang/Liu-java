@@ -255,6 +255,20 @@ public class HomepageConfigServiceImpl implements HomepageConfigService {
         return title != null && description != null; // 标题和描述必填
     }
 
+    @Override
+    public List<HomepageConfigDO> getHomepageConfigListByType(String configType) {
+        // 将字符串类型转换为数字类型，根据业务规则映射
+        Integer typeCode = switch (configType.toUpperCase()) {
+            case "CAROUSEL" -> 1;    // 轮播图
+            case "CUISINE" -> 2;     // 精选菜系
+            case "PRODUCT" -> 3;     // 推荐商品
+            case "ACTIVITY" -> 4;    // 活动配置
+            default -> 0;            // 其他类型
+        };
+        
+        return getActiveConfigsByType(typeCode);
+    }
+
     /**
      * 将JSON字符串转换为Map
      */

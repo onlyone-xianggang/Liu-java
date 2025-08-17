@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "用户 App - 中奖者响应 VO")
 @Data
@@ -25,4 +26,17 @@ public class AppWinnerRespVO {
     @Schema(description = "中奖时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime winTime;
+
+    // 前端期望字段
+    @Schema(description = "用户昵称（前端期望字段）", example = "毛毛虾")
+    private String name;
+
+    @Schema(description = "用户头像列表（前端期望字段）", example = "[\"http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/avatar.jpg\"]")
+    private List<String> img;
+
+    @Schema(description = "奖品名称（前端期望字段）", example = "12元现金券")
+    private String winningName;
+
+    @Schema(description = "中奖时间字符串（前端期望字段）", example = "2025-05-02 19:35")
+    private String winningTime;
 }

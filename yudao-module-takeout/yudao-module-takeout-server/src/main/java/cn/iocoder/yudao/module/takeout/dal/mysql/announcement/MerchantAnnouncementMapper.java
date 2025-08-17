@@ -42,4 +42,12 @@ public interface MerchantAnnouncementMapper extends BaseMapperX<MerchantAnnounce
                 .orderByDesc(MerchantAnnouncementDO::getCreateTime));
     }
 
+    default List<MerchantAnnouncementDO> selectLatestActiveAnnouncements(Integer limit) {
+        return selectList(new LambdaQueryWrapperX<MerchantAnnouncementDO>()
+                .eq(MerchantAnnouncementDO::getStatus, 1) // 只查询启用的公告
+                .orderByDesc(MerchantAnnouncementDO::getCreateTime)
+                .orderByAsc(MerchantAnnouncementDO::getSortOrder)
+                .last(limit != null && limit > 0 ? "LIMIT " + limit : "LIMIT 10"));
+    }
+
 }

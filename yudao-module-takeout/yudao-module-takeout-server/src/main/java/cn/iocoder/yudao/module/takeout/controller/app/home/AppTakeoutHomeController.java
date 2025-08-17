@@ -4,6 +4,8 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.takeout.controller.app.home.vo.*;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.category.CategoryDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.config.HomepageConfigDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
 import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.category.CategoryService;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.annotation.Resource;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -100,34 +103,50 @@ public class AppTakeoutHomeController {
      */
     private List<String> getCarouselImages() {
         try {
-            // TODO: 实现根据类型获取配置的方法，暂时返回默认数据
-            log.warn("getHomepageConfigListByType 方法需要实现");
-            // List<HomepageConfigDO> configList = homepageConfigService.getHomepageConfigListByType("CAROUSEL");
-            // 暂时返回默认轮播图
-            return List.of(
-                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg",
-                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg",
-                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg"
-            );
-            /* 
-            return configList.stream()
-                    .filter(config -> config.getStatus() == 1) // 只返回启用的配置
-                    .sorted((a, b) -> Integer.compare(a.getSort(), b.getSort())) // 按排序升序
-                    .map(config -> {
-                        // 从configData中解析图片URL
-                        return parseImageUrlFromConfig(config.getConfigData());
-                    })
-                    .filter(url -> url != null && !url.isEmpty())
-                    .collect(Collectors.toList());
-            */
+            log.info("开始获取轮播图配置");
+            List<HomepageConfigDO> configList = homepageConfigService.getHomepageConfigListByType("CAROUSEL");
+            log.info("查询到配置数量: {}", configList != null ? configList.size() : 0);
+            
+            if (configList != null && !configList.isEmpty()) {
+                // 调试每个配置的详细信息
+                for (int i = 0; i < configList.size(); i++) {
+                    HomepageConfigDO config = configList.get(i);
+                    log.info("配置[{}] - ID: {}, 商家ID: {}, 类型: {}, 状态: {}, configData是否为空: {}", 
+                            i, config.getId(), config.getMerchantId(), config.getConfigType(), 
+                            config.getStatus(), config.getConfigData() == null);
+                    if (config.getConfigData() != null) {
+                        log.info("配置[{}] - configData内容: {}", i, config.getConfigData());
+                    }
+                }
+                
+                List<String> imageUrls = configList.stream()
+                        .filter(config -> config.getStatus() == 1) // 只返回启用的配置
+                        .sorted((a, b) -> Integer.compare(a.getSortOrder() != null ? a.getSortOrder() : 0, 
+                                                           b.getSortOrder() != null ? b.getSortOrder() : 0)) // 按排序升序
+                        .map(config -> {
+                            // 从configData中解析图片URL
+                            String url = parseImageUrlFromConfig(config.getConfigData());
+                            log.info("解析出的图片URL: {}", url);
+                            return url;
+                        })
+                        .filter(url -> url != null && !url.isEmpty())
+                        .collect(Collectors.toList());
+                
+                log.info("最终返回的图片URL列表: {}", imageUrls);
+                
+                if (!imageUrls.isEmpty()) {
+                    return imageUrls;
+                }
+            }
+            
+            // 如果没有配置数据，返回默认轮播图
+            log.warn("没有找到有效的轮播图配置，返回默认轮播图");
+            return getDefaultCarouselImages();
+            
         } catch (Exception e) {
             log.error("获取轮播图失败", e);
             // 返回默认轮播图
-            return List.of(
-                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg",
-                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg",
-                "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg"
-            );
+            return getDefaultCarouselImages();
         }
     }
 
@@ -136,13 +155,12 @@ public class AppTakeoutHomeController {
      */
     private String getLatestNotice() {
         try {
-            // TODO: 实现获取最新公告的方法，暂时返回默认通知
-            log.warn("getLatestActiveAnnouncements 方法需要实现");
-            // List<MerchantAnnouncementDO> announcementList = merchantAnnouncementService.getLatestActiveAnnouncements(1);
-            // if (!announcementList.isEmpty()) {
-            //     MerchantAnnouncementDO latestAnnouncement = announcementList.get(0);
-            //     return latestAnnouncement.getTitle() + " - " + latestAnnouncement.getContent();
-            // }
+            // 实现获取最新公告的方法
+            List<MerchantAnnouncementDO> announcementList = merchantAnnouncementService.getLatestActiveAnnouncements(1);
+            if (announcementList != null && !announcementList.isEmpty()) {
+                MerchantAnnouncementDO latestAnnouncement = announcementList.get(0);
+                return latestAnnouncement.getTitle() + " - " + latestAnnouncement.getContent();
+            }
         } catch (Exception e) {
             log.error("获取最新通知失败", e);
         }
@@ -276,5 +294,57 @@ public class AppTakeoutHomeController {
         recommendationVO.setPrompt(prompt);
         recommendationVO.setImg(img);
         return recommendationVO;
+    }
+
+    /**
+     * 从配置数据中解析图片URL
+     */
+    private String parseImageUrlFromConfig(Map<String, Object> configData) {
+        if (configData == null || configData.isEmpty()) {
+            return null;
+        }
+
+        try {
+            // 检查是否有images数组
+            Object imagesObj = configData.get("images");
+            if (imagesObj instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> images = (List<Map<String, Object>>) imagesObj;
+                if (!images.isEmpty()) {
+                    Map<String, Object> firstImage = images.get(0);
+                    if (firstImage != null && firstImage.get("url") != null) {
+                        return firstImage.get("url").toString();
+                    }
+                }
+            }
+
+            // 检查是否有直接的url字段
+            Object urlObj = configData.get("url");
+            if (urlObj != null) {
+                return urlObj.toString();
+            }
+
+            // 检查是否有imageUrl字段
+            Object imageUrlObj = configData.get("imageUrl");
+            if (imageUrlObj != null) {
+                return imageUrlObj.toString();
+            }
+
+        } catch (Exception e) {
+            log.warn("解析轮播图配置失败", e);
+        }
+
+        return null;
+    }
+
+    /**
+     * 获取默认轮播图列表
+     */
+    private List<String> getDefaultCarouselImages() {
+        return List.of(
+            "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/b64107fc02f1df02716260a70445472f8f31fb544f86a605210bef88d00749ae.jpg",
+            "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/6d45774b5cc0a6b25773ba5b400332dce8ca38a2471d52555bd343384f6d0e5e.jpg",
+            "http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/dd3d4e44da69688f72ea0851979fcfd6fd3bdf7ee205db87fa2536b248d7152a.jpg"
+        );
     }
 }

@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import cn.iocoder.yudao.module.takeout.framework.mybatis.JsonTypeHandler;
 import lombok.*;
 
 import java.util.Map;
@@ -41,7 +41,7 @@ public class HomepageConfigDO extends BaseDO {
     /**
      * 配置数据（JSON格式）
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = JsonTypeHandler.class)
     private Map<String, Object> configData;
     /**
      * 排序序号

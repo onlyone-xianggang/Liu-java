@@ -111,4 +111,12 @@ public interface HomepageConfigService {
      */
     boolean validateConfigData(Integer configType, String configData);
 
+    /**
+     * 获得指定类型的配置列表（按类型和字符串标识查询，兼容方法）
+     *
+     * @param configType 配置类型标识字符串
+     * @return 配置列表
+     */
+    List<HomepageConfigDO> getHomepageConfigListByType(String configType);
+
 }

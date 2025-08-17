@@ -69,6 +69,14 @@ public interface MerchantAnnouncementService {
     List<MerchantAnnouncementDO> getActiveAnnouncementList();
 
     /**
+     * 获得最新的几条启用公告
+     *
+     * @param limit 限制数量
+     * @return 公告列表（按创建时间倒序）
+     */
+    List<MerchantAnnouncementDO> getLatestActiveAnnouncements(Integer limit);
+
+    /**
      * 更新公告状态
      *
      * @param id 公告ID
