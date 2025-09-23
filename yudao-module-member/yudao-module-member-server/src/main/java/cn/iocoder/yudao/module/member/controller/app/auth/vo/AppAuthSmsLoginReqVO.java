@@ -55,4 +55,10 @@ public class AppAuthSmsLoginReqVO {
         return socialType == null || StrUtil.isNotEmpty(socialState);
     }
 
+    //注册时需要传递的参数
+    @Schema(description = "密码-手机号码加密码注册注册时需要传递的参数", requiredMode = Schema.RequiredMode.REQUIRED, example = "buzhidao")
+    //@NotEmpty(message = "密码不能为空")
+    //@Length(min = 4, max = 16, message = "密码长度为 4-16 位")
+    private String password;
+
 }

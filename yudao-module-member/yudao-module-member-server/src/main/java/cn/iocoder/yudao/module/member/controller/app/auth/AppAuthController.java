@@ -7,7 +7,9 @@ import cn.iocoder.yudao.framework.security.config.SecurityProperties;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.*;
 import cn.iocoder.yudao.module.member.convert.auth.AuthConvert;
+import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.service.auth.MemberAuthService;
+import cn.iocoder.yudao.module.member.service.user.MemberUserService;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.dto.SocialWxJsapiSignatureRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,6 +43,9 @@ public class AppAuthController {
 
     @Resource
     private SecurityProperties securityProperties;
+
+    @Resource
+    private MemberUserService userService;
 
     @PostMapping("/login")
     @Operation(summary = "使用手机 + 密码登录")
@@ -130,6 +135,26 @@ public class AppAuthController {
         SocialWxJsapiSignatureRespDTO signature = socialClientApi.createWxMpJsapiSignature(
                 UserTypeEnum.MEMBER.getValue(), url).getCheckedData();
         return success(AuthConvert.INSTANCE.convert(signature));
+    }
+
+    @PostMapping("/checkRegister")
+    @Operation(summary = "核对账号注册情况")
+    @PermitAll
+    public CommonResult<AppAuthCheckRegRespVO> sendSmsCode(@RequestBody @Valid AppAuthCheckRegReqVO reqVO) {
+        MemberUserDO userDO = userService.getUserByMobile(reqVO.getMobile());
+        if(userDO != null){
+            return success(AppAuthCheckRegRespVO.builder().isRegistered(true).exists(true).mobile(reqVO.getMobile()).canRegister(false).build());
+        }else {
+            return success(AppAuthCheckRegRespVO.builder().isRegistered(false).exists(false).mobile(reqVO.getMobile()).canRegister(true).build());
+        }
+    }
+
+
+    @PostMapping("/register")
+    @Operation(summary = "手机号码+密码注册")
+    @PermitAll
+    public CommonResult<AppAuthLoginRespVO> register(@RequestBody @Valid AppAuthSmsLoginReqVO reqVO) {
+        return success(authService.smsLogin(reqVO));
     }
 
 }
