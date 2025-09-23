@@ -221,6 +221,19 @@ spring:
                 - Path=/app-api/keyboard/**
               filters:
                 - RewritePath=/app-api/keyboard/v3/api-docs, /v3/api-docs
+            ## takeout-server 服务
+            - id: takeout-admin-api # 路由的编号
+              uri: grayLb://takeout-server
+              predicates: # 断言，作为路由的匹配条件，对应 RouteDefinition 数组
+                - Path=/admin-api/takeout/**
+              filters:
+                - RewritePath=/admin-api/takeout/v3/api-docs, /v3/api-docs # 配置，保证转发到 /v3/api-docs
+            - id: takeout-app-api # 路由的编号
+              uri: grayLb://takeout-server
+              predicates: # 断言，作为路由的匹配条件，对应 RouteDefinition 数组
+                - Path=/app-api/takeout/**
+              filters:
+                - RewritePath=/app-api/takeout/v3/api-docs, /v3/api-docs
           x-forwarded:
             prefix-enabled: false # 避免 Swagger 重复带上额外的 /admin-api/system 前缀
 --- #################### 注册中心 + 配置中心相关配置 ####################
