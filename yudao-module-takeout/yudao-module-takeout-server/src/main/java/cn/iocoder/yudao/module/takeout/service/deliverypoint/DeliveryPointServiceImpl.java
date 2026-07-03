@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.takeout.controller.admin.deliverypoint.vo.Deliver
 import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.deliverypoint.DeliveryPointMapper;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
+import cn.iocoder.yudao.module.takeout.util.DeliveryPointOpenHoursUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -77,10 +78,10 @@ public class DeliveryPointServiceImpl implements DeliveryPointService {
         }
         // 如果 id 为空，说明不用比较是否为相同 id 的取餐点
         if (id == null) {
-            throw exception(DELIVERY_POINT_NOT_EXISTS); // 可以增加专门的错误码
+            throw exception(DELIVERY_POINT_NAME_DUPLICATE);
         }
         if (!deliveryPoint.getId().equals(id)) {
-            throw exception(DELIVERY_POINT_NOT_EXISTS); // 可以增加专门的错误码
+            throw exception(DELIVERY_POINT_NAME_DUPLICATE);
         }
     }
 
@@ -114,6 +115,35 @@ public class DeliveryPointServiceImpl implements DeliveryPointService {
     @Override
     public List<DeliveryPointDO> getDeliveryPointListByMerchantId(Long merchantId) {
         return deliveryPointMapper.selectListByMerchantId(merchantId);
+    }
+
+    @Override
+    public DeliveryPointDO validateDeliveryPointForOrder(Long merchantId, Long deliveryPointId) {
+        if (deliveryPointId == null) {
+            throw exception(DELIVERY_POINT_REQUIRED);
+        }
+        DeliveryPointDO point = deliveryPointMapper.selectById(deliveryPointId);
+        if (point == null) {
+            throw exception(DELIVERY_POINT_NOT_EXISTS);
+        }
+        if (point.getStatus() == null || point.getStatus() != 1) {
+            throw exception(DELIVERY_POINT_DISABLED);
+        }
+        if (merchantId != null && point.getMerchantId() != null && !merchantId.equals(point.getMerchantId())) {
+            throw exception(DELIVERY_POINT_MERCHANT_MISMATCH);
+        }
+        // 下单时段由 MerchantSchedule 规则校验；取餐点 openHours 仅表示取餐窗口，不应阻止提前预订
+        return point;
+    }
+
+    @Override
+    public void validateDeliveryPointOpen(DeliveryPointDO deliveryPoint) {
+        if (deliveryPoint == null) {
+            return;
+        }
+        if (!DeliveryPointOpenHoursUtils.isOpenNow(deliveryPoint.getOpenHours())) {
+            throw exception(DELIVERY_POINT_NOT_OPEN);
+        }
     }
 
 }

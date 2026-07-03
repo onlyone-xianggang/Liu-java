@@ -20,6 +20,10 @@ public interface ErrorCodeConstants {
     // ========== 取餐点模块 2-100-003-000 ==========
     ErrorCode DELIVERY_POINT_NOT_EXISTS = new ErrorCode(2_100_003_001, "取餐点不存在");
     ErrorCode DELIVERY_POINT_NAME_DUPLICATE = new ErrorCode(2_100_003_002, "取餐点名称已存在");
+    ErrorCode DELIVERY_POINT_REQUIRED = new ErrorCode(2_100_003_003, "请选择取餐点");
+    ErrorCode DELIVERY_POINT_DISABLED = new ErrorCode(2_100_003_004, "取餐点已停用");
+    ErrorCode DELIVERY_POINT_MERCHANT_MISMATCH = new ErrorCode(2_100_003_005, "取餐点不属于当前商家");
+    ErrorCode DELIVERY_POINT_NOT_OPEN = new ErrorCode(2_100_003_006, "取餐点当前不在营业时段");
 
     // ========== 菜品模块 2-100-004-000 ==========
     ErrorCode DISH_NOT_EXISTS = new ErrorCode(2_100_004_001, "菜品不存在");
@@ -38,6 +42,17 @@ public interface ErrorCodeConstants {
     ErrorCode ORDER_NOT_EXISTS = new ErrorCode(2_100_007_001, "订单不存在");
     ErrorCode ORDER_STATUS_INVALID = new ErrorCode(2_100_007_002, "订单状态不正确");
     ErrorCode ORDER_CANCEL_FAIL = new ErrorCode(2_100_007_003, "订单取消失败");
+    ErrorCode ORDER_UPDATE_PAID_FAIL = new ErrorCode(2_100_007_004, "订单支付状态更新失败");
+    ErrorCode ORDER_MEAL_TIME_NOT_ALLOWED = new ErrorCode(2_100_007_005, "不在可下单时段，请调整餐段或取餐日期");
+    ErrorCode ORDER_MEAL_QUOTA_EXCEEDED = new ErrorCode(2_100_007_006, "该餐段接单已满，请选择其他日期或餐段");
+    ErrorCode ORDER_PICKUP_CODE_INVALID = new ErrorCode(2_100_007_007, "取餐码无效");
+    ErrorCode ORDER_PICKUP_FAIL_STATUS = new ErrorCode(2_100_007_008, "订单不是待取餐状态，无法核销");
+    ErrorCode ORDER_NOT_BELONG_MERCHANT = new ErrorCode(2_100_007_009, "订单不属于当前商家");
+    ErrorCode STAFF_PERMISSION_DENIED = new ErrorCode(2_100_007_010, "无操作权限");
+    ErrorCode ORDER_DELIVER_FAIL_STATUS = new ErrorCode(2_100_007_011, "订单不是配送中状态，无法确认送达");
+    ErrorCode ORDER_CONFIRM_PICKUP_FAIL_STATUS = new ErrorCode(2_100_007_012, "订单不是已送达状态，无法确认取餐");
+    ErrorCode DELIVERY_LOCATION_APPLY_NOT_EXISTS = new ErrorCode(2_100_007_013, "配餐地点申请不存在");
+    ErrorCode ORDER_DAMAGE_CLAIM_NOT_EXISTS = new ErrorCode(2_100_007_014, "餐损申请不存在");
 
     // ========== 库存模块 2-100-008-000 ==========
     ErrorCode INVENTORY_NOT_EXISTS = new ErrorCode(2_100_008_001, "库存不存在");
@@ -48,6 +63,9 @@ public interface ErrorCodeConstants {
     ErrorCode USER_COUPON_NOT_EXISTS = new ErrorCode(2_100_009_002, "用户优惠券不存在");
     ErrorCode COUPON_EXPIRED = new ErrorCode(2_100_009_003, "优惠券已过期");
     ErrorCode COUPON_USED = new ErrorCode(2_100_009_004, "优惠券已使用");
+    ErrorCode COUPON_RECEIVE_LIMIT = new ErrorCode(2_100_009_005, "已达优惠券领取上限");
+    ErrorCode COUPON_TEMPLATE_SOLD_OUT = new ErrorCode(2_100_009_006, "优惠券已领完");
+    ErrorCode COUPON_NOT_USABLE = new ErrorCode(2_100_009_007, "优惠券不可用");
 
     // ========== 抽奖活动模块 2-100-010-000 ==========
     ErrorCode LOTTERY_ACTIVITY_NOT_EXISTS = new ErrorCode(2_100_010_001, "抽奖活动不存在");
@@ -68,5 +86,20 @@ public interface ErrorCodeConstants {
 
     // ========== 首页配置模块 2-100-013-000 ==========
     ErrorCode HOMEPAGE_CONFIG_NOT_EXISTS = new ErrorCode(2_100_013_001, "首页配置不存在");
+    ErrorCode CONFIG_NOT_EXISTS = new ErrorCode(2_100_013_002, "店铺配置不存在");
+
+    // ========== 购物车模块 2-100-014-000 ==========
+    ErrorCode CART_NOT_EXISTS = new ErrorCode(2_100_014_001, "购物车商品不存在");
+
+    // ========== 评价模块 2-100-015-000 ==========
+    ErrorCode COMMENT_EXISTS = new ErrorCode(2_100_015_001, "该订单明细已评价");
+
+    // ========== 食材/周菜谱 2-100-016-000 ==========
+    ErrorCode INGREDIENT_NOT_EXISTS = new ErrorCode(2_100_016_001, "食材展示不存在");
+    ErrorCode WEEK_MENU_NOT_EXISTS = new ErrorCode(2_100_016_002, "周菜谱不存在");
+    ErrorCode WEEK_MENU_DAY_EXISTS = new ErrorCode(2_100_016_003, "该商家当日周菜谱已存在");
+
+    // ========== 积分模块 2-100-017-000 ==========
+    ErrorCode POINTS_NOT_ENOUGH = new ErrorCode(2_100_017_001, "积分不足");
 
 }

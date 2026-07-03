@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.service.social;
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.api.WxMaSubscribeService;
 import cn.binarywang.wx.miniapp.api.impl.WxMaServiceImpl;
+import cn.binarywang.wx.miniapp.bean.WxMaJscode2SessionResult;
 import cn.binarywang.wx.miniapp.bean.WxMaPhoneNumberInfo;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import cn.binarywang.wx.miniapp.bean.shop.request.shipping.*;
@@ -10,6 +11,7 @@ import cn.binarywang.wx.miniapp.bean.shop.response.WxMaOrderShippingInfoBaseResp
 import cn.binarywang.wx.miniapp.config.impl.WxMaRedisBetterConfigImpl;
 import cn.binarywang.wx.miniapp.constant.WxMaConstants;
 import cn.hutool.core.bean.BeanUtil;
+import com.alibaba.fastjson.JSONObject;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.lang.Assert;
@@ -51,6 +53,7 @@ import me.chanjar.weixin.mp.config.impl.WxMpRedisConfigImpl;
 import me.zhyd.oauth.config.AuthConfig;
 import me.zhyd.oauth.model.AuthCallback;
 import me.zhyd.oauth.model.AuthResponse;
+import me.zhyd.oauth.model.AuthToken;
 import me.zhyd.oauth.model.AuthUser;
 import me.zhyd.oauth.request.AuthRequest;
 import me.zhyd.oauth.utils.AuthStateUtils;
@@ -165,6 +168,10 @@ public class SocialClientServiceImpl implements SocialClientService {
 
     @Override
     public AuthUser getAuthUser(Integer socialType, Integer userType, String code, String state) {
+        // 微信小程序：使用 WxMaService 换 openid，与手机号解密同源配置，不依赖 justauth yaml
+        if (Objects.equals(socialType, SocialTypeEnum.WECHAT_MINI_PROGRAM.getType())) {
+            return getWxMaAuthUser(userType, code);
+        }
         // 构建请求
         AuthRequest authRequest = buildAuthRequest(socialType, userType);
         AuthCallback authCallback = AuthCallback.builder().code(code).state(state).build();
@@ -258,6 +265,30 @@ public class SocialClientServiceImpl implements SocialClientService {
     }
 
     // =================== 微信小程序独有 ===================
+
+    /**
+     * 使用 loginCode 换取微信小程序 openid
+     */
+    private AuthUser getWxMaAuthUser(Integer userType, String code) {
+        WxMaService service = getWxMaService(userType);
+        try {
+            WxMaJscode2SessionResult session = service.getUserService().getSessionInfo(code);
+            JSONObject rawUserInfo = new JSONObject();
+            rawUserInfo.put("openid", session.getOpenid());
+            rawUserInfo.put("session_key", session.getSessionKey());
+            rawUserInfo.put("unionid", ObjUtil.defaultIfNull(session.getUnionid(), ""));
+            log.info("[getWxMaAuthUser][userType({}) openid({})]", userType, session.getOpenid());
+            return AuthUser.builder()
+                    .uuid(session.getOpenid())
+                    .source(SocialTypeEnum.WECHAT_MINI_PROGRAM.getSource())
+                    .token(AuthToken.builder().accessToken(session.getSessionKey()).build())
+                    .rawUserInfo(rawUserInfo)
+                    .build();
+        } catch (WxErrorException e) {
+            log.error("[getWxMaAuthUser][userType({}) code({}) 获得 openid 失败]", userType, code, e);
+            throw exception(SOCIAL_USER_AUTH_FAILURE, e.getError().getErrorMsg());
+        }
+    }
 
     @Override
     public WxMaPhoneNumberInfo getWxMaPhoneNumberInfo(Integer userType, String phoneCode) {

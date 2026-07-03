@@ -22,6 +22,9 @@ public class OrderPageReqVO extends PageParam {
     @Schema(description = "订单号", example = "T202501010001")
     private String orderNo;
 
+    @Schema(description = "取餐码", example = "123456")
+    private String pickupCode;
+
     @Schema(description = "商家ID", example = "1024")
     private Long merchantId;
 

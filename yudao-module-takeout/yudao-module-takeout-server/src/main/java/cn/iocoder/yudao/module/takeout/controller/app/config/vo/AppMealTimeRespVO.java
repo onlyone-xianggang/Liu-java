@@ -28,6 +28,18 @@ public class AppMealTimeRespVO {
     @Schema(description = "提前下单小时数", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer advanceHours;
 
+    @Schema(description = "提前预订天数", example = "1")
+    private Integer orderBeforeDays;
+
+    @Schema(description = "最大接单量", example = "200")
+    private Integer maxOrders;
+
+    @Schema(description = "当前已接单量", example = "10")
+    private Integer orderCount;
+
+    @Schema(description = "剩余可接单量", example = "190")
+    private Integer remainingOrders;
+
     @Schema(description = "是否启用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean enabled;
 }

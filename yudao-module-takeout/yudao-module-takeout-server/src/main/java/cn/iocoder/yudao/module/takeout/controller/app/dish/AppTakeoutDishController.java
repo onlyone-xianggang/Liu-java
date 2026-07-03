@@ -20,6 +20,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -47,6 +48,7 @@ public class AppTakeoutDishController {
 
     @GetMapping("/page")
     @Operation(summary = "获得菜品分页列表")
+    @PermitAll
     public CommonResult<PageResult<AppDishRespVO>> getDishPage(@Valid AppDishPageReqVO pageReqVO) {
         PageResult<DishDO> pageResult = dishService.getDishPage(
                 BeanUtils.toBean(pageReqVO, cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishPageReqVO.class));
@@ -63,6 +65,7 @@ public class AppTakeoutDishController {
     @GetMapping("/list-by-merchant")
     @Operation(summary = "获得商家的菜品列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true, example = "1024")
+    @PermitAll
     public CommonResult<List<AppDishRespVO>> getDishListByMerchant(@RequestParam("merchantId") Long merchantId) {
         List<DishDO> dishList = dishService.getDishListByMerchantId(merchantId);
         
@@ -79,6 +82,7 @@ public class AppTakeoutDishController {
     @Operation(summary = "获得指定菜系的菜品列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true, example = "1024")
     @Parameter(name = "merchantCuisineId", description = "商家菜系ID", required = true, example = "1")
+    @PermitAll
     public CommonResult<List<AppDishRespVO>> getDishListByCuisine(
             @RequestParam("merchantId") Long merchantId,
             @RequestParam("merchantCuisineId") Long merchantCuisineId) {
@@ -103,6 +107,7 @@ public class AppTakeoutDishController {
     @Operation(summary = "获得推荐菜品列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true, example = "1024")
     @Parameter(name = "limit", description = "数量限制", example = "10")
+    @PermitAll
     public CommonResult<List<AppDishRespVO>> getRecommendedDishes(
             @RequestParam("merchantId") Long merchantId,
             @RequestParam(value = "limit", defaultValue = "10") Integer limit) {
@@ -119,6 +124,7 @@ public class AppTakeoutDishController {
     @GetMapping("/get")
     @Operation(summary = "获得菜品详情")
     @Parameter(name = "id", description = "菜品编号", required = true, example = "1024")
+    @PermitAll
     public CommonResult<AppDishDetailRespVO> getDish(@RequestParam("id") Long id) {
         DishDO dish = dishService.getDish(id);
         if (dish == null || dish.getStatus() != 1) {
@@ -152,6 +158,7 @@ public class AppTakeoutDishController {
     @Parameter(name = "merchantId", description = "商家ID", required = true, example = "1")
     @Parameter(name = "quantity", description = "需要数量", required = true, example = "2")
     @Parameter(name = "timeSlot", description = "时段（1午餐/2晚餐）", required = true, example = "1")
+    @PermitAll
     public CommonResult<Boolean> checkDishAvailability(
             @RequestParam("dishId") Long dishId,
             @RequestParam("merchantId") Long merchantId,
@@ -225,30 +232,36 @@ public class AppTakeoutDishController {
     @GetMapping("/like-status")
     @Operation(summary = "获取菜品点赞状态")
     @Parameter(name = "dishId", description = "菜品ID", required = true, example = "1024")
+    @PermitAll
     public CommonResult<Map<String, Object>> getDishLikeStatus(@RequestParam("dishId") Long dishId) {
         Long userId = getLoginUserId();
-        
-        DishLikeDO dishLike = dishLikeService.getUserDishLikeStatus(dishId, userId);
         Map<String, Object> result = new HashMap<>();
+        result.put("dishId", dishId);
+        if (userId == null) {
+            result.put("likeType", null);
+            result.put("rating", null);
+            result.put("comment", null);
+            return success(result);
+        }
+
+        DishLikeDO dishLike = dishLikeService.getUserDishLikeStatus(dishId, userId);
         if (dishLike != null) {
-            result.put("dishId", dishLike.getDishId());
             result.put("likeType", dishLike.getLikeType());
             result.put("rating", dishLike.getRating());
             result.put("comment", dishLike.getComment());
-        }else {
-            result.put("dishId", dishId);
+        } else {
             result.put("likeType", null);
             result.put("rating", null);
             result.put("comment", null);
         }
 
-        
         return success(result);
     }
 
     @GetMapping("/statistics")
     @Operation(summary = "获取菜品统计信息")
     @Parameter(name = "dishId", description = "菜品ID", required = true, example = "1024")
+    @PermitAll
     public CommonResult<Map<String, Object>> getDishStatistics(@RequestParam("dishId") Long dishId) {
         DishDO dish = dishService.getDish(dishId);
         if (dish == null || dish.getStatus() != 1) {

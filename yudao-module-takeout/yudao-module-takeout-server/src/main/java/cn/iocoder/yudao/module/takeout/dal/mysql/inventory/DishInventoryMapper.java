@@ -33,14 +33,20 @@ public interface DishInventoryMapper extends BaseMapperX<DishInventoryDO> {
                 .orderByDesc(DishInventoryDO::getId));
     }
 
-    default DishInventoryDO selectByUniqueKey(Long merchantId, Long dishId, Long deliveryPointId, 
+    default DishInventoryDO selectByUniqueKey(Long merchantId, Long dishId, Long deliveryPointId,
                                              LocalDate inventoryDate, Integer timeSlot) {
-        return selectOne(new LambdaQueryWrapperX<DishInventoryDO>()
+        LambdaQueryWrapperX<DishInventoryDO> wrapper = new LambdaQueryWrapperX<DishInventoryDO>()
                 .eq(DishInventoryDO::getMerchantId, merchantId)
                 .eq(DishInventoryDO::getDishId, dishId)
-                .eqIfPresent(DishInventoryDO::getDeliveryPointId, deliveryPointId)
                 .eq(DishInventoryDO::getInventoryDate, inventoryDate)
-                .eq(DishInventoryDO::getTimeSlot, timeSlot));
+                .eq(DishInventoryDO::getTimeSlot, timeSlot);
+        if (deliveryPointId != null) {
+            wrapper.eq(DishInventoryDO::getDeliveryPointId, deliveryPointId);
+        } else {
+            wrapper.isNull(DishInventoryDO::getDeliveryPointId);
+        }
+        wrapper.last("ORDER BY id ASC LIMIT 1");
+        return selectOne(wrapper);
     }
 
     default List<DishInventoryDO> selectListByMerchantAndDate(Long merchantId, LocalDate inventoryDate) {

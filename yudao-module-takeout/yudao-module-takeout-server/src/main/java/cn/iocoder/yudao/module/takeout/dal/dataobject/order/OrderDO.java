@@ -55,6 +55,16 @@ public class OrderDO extends BaseDO {
     private Long deliveryPointId;
 
     /**
+     * 取餐地址文本快照
+     */
+    private String pickupAddress;
+
+    /**
+     * 取餐码（支付成功后生成，供取餐核销）
+     */
+    private String pickupCode;
+
+    /**
      * 餐段类型（1午餐/2晚餐）
      */
     private Integer mealType;
@@ -91,6 +101,11 @@ public class OrderDO extends BaseDO {
     private Long couponId;
 
     /**
+     * 使用的积分数
+     */
+    private Integer usedPoints;
+
+    /**
      * 优惠券名称
      */
     private String couponName;
@@ -101,7 +116,7 @@ public class OrderDO extends BaseDO {
     private String notes;
 
     /**
-     * 订单状态（0待支付/1已支付/2制作中/3待取餐/4已完成/5已取消/6超时未取）
+     * 订单状态（0待支付/1待出餐/2配送中/3已送达/4已完成/5已取消）
      */
     private Integer status;
 

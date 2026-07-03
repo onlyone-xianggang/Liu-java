@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.category.CategoryService;
 import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +37,10 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @RequestMapping("/takeout/home")
 @Validated
 @Slf4j
+@PermitAll
 public class AppTakeoutHomeController {
+
+    private static final Long DEFAULT_MERCHANT_ID = 1L;
 
     @Resource
     private HomepageConfigService homepageConfigService;
@@ -47,6 +53,9 @@ public class AppTakeoutHomeController {
 
     @Resource
     private MerchantAnnouncementService merchantAnnouncementService;
+
+    @Resource
+    private MerchantCuisineService merchantCuisineService;
 
     @GetMapping("/data")
     @Operation(summary = "获取首页数据")
@@ -174,7 +183,42 @@ public class AppTakeoutHomeController {
      */
     private List<AppSelectedCuisineRespVO> getSelectedCuisinesInternal() {
         try {
-            // 获取热门分类（前3个）
+            List<HomepageConfigDO> configList = homepageConfigService.getHomepageConfigListByType("CUISINE");
+            if (configList != null && !configList.isEmpty()) {
+                List<AppSelectedCuisineRespVO> cuisineList = configList.stream()
+                        .filter(config -> config.getStatus() == 1)
+                        .sorted((a, b) -> Integer.compare(
+                                a.getSortOrder() != null ? a.getSortOrder() : 0,
+                                b.getSortOrder() != null ? b.getSortOrder() : 0))
+                        .map(config -> parseSelectedCuisineFromConfig(config))
+                        .filter(vo -> vo != null && vo.getName() != null && !vo.getName().isEmpty())
+                        .collect(Collectors.toList());
+                if (!cuisineList.isEmpty()) {
+                    return cuisineList;
+                }
+            }
+
+            List<MerchantCuisineDO> merchantCuisineList =
+                    merchantCuisineService.getMerchantCuisineListByMerchantId(DEFAULT_MERCHANT_ID);
+            if (merchantCuisineList != null && !merchantCuisineList.isEmpty()) {
+                return merchantCuisineList.stream()
+                        .filter(cuisine -> cuisine.getStatus() == null || cuisine.getStatus() == 1)
+                        .sorted((a, b) -> Integer.compare(
+                                a.getSortOrder() != null ? a.getSortOrder() : 0,
+                                b.getSortOrder() != null ? b.getSortOrder() : 0))
+                        .limit(3)
+                        .map(cuisine -> {
+                            AppSelectedCuisineRespVO cuisineVO = new AppSelectedCuisineRespVO();
+                            cuisineVO.setId(cuisine.getId());
+                            cuisineVO.setCuisine(cuisine.getId().intValue());
+                            cuisineVO.setName(cuisine.getName());
+                            cuisineVO.setImg(cuisine.getCoverImage() != null ? cuisine.getCoverImage() : getDefaultCategoryImage());
+                            return cuisineVO;
+                        })
+                        .collect(Collectors.toList());
+            }
+
+            // 兜底：平台菜系分类
             List<CategoryDO> categoryList = categoryService.getPopularCategories(3);
             return categoryList.stream()
                     .map(category -> {
@@ -188,7 +232,6 @@ public class AppTakeoutHomeController {
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("获取精选菜系失败", e);
-            // 返回默认精选菜系
             return getDefaultSelectedCuisines();
         }
     }
@@ -198,14 +241,21 @@ public class AppTakeoutHomeController {
      */
     private List<AppRecommendationRespVO> getTodayRecommendations() {
         try {
-            // 获取推荐菜品（前3个）
             List<DishDO> dishList = dishService.getRecommendedDishes(3);
+            Map<Long, String> cuisineNameMap = merchantCuisineService
+                    .getMerchantCuisineListByMerchantId(DEFAULT_MERCHANT_ID)
+                    .stream()
+                    .collect(Collectors.toMap(MerchantCuisineDO::getId, MerchantCuisineDO::getName, (a, b) -> a));
             return dishList.stream()
                     .map(dish -> {
                         AppRecommendationRespVO recommendationVO = new AppRecommendationRespVO();
                         recommendationVO.setId(dish.getId());
                         recommendationVO.setName(dish.getName());
-                        recommendationVO.setCuisine(dish.getMerchantCuisineId() != null ? dish.getMerchantCuisineId().intValue() : 1);
+                        Long merchantCuisineId = dish.getMerchantCuisineId();
+                        recommendationVO.setCuisine(merchantCuisineId != null ? merchantCuisineId.intValue() : 1);
+                        if (merchantCuisineId != null) {
+                            recommendationVO.setCuisineName(cuisineNameMap.get(merchantCuisineId));
+                        }
                         recommendationVO.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
                         // 设置菜品图片（取第一张图片，如果没有则使用默认图片）
                         if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
@@ -294,6 +344,33 @@ public class AppTakeoutHomeController {
         recommendationVO.setPrompt(prompt);
         recommendationVO.setImg(img);
         return recommendationVO;
+    }
+
+    /**
+     * 从首页配置解析精选菜系
+     */
+    private AppSelectedCuisineRespVO parseSelectedCuisineFromConfig(HomepageConfigDO config) {
+        Map<String, Object> configData = config.getConfigData();
+        if (configData == null || configData.isEmpty()) {
+            return null;
+        }
+        AppSelectedCuisineRespVO cuisineVO = new AppSelectedCuisineRespVO();
+        cuisineVO.setId(config.getId());
+        Object cuisineIdObj = configData.get("cuisineId");
+        if (cuisineIdObj != null) {
+            cuisineVO.setCuisine(Integer.valueOf(cuisineIdObj.toString()));
+        }
+        Object nameObj = configData.get("name");
+        if (nameObj != null) {
+            cuisineVO.setName(nameObj.toString());
+        }
+        Object imgObj = configData.get("img");
+        if (imgObj != null) {
+            cuisineVO.setImg(imgObj.toString());
+        } else {
+            cuisineVO.setImg(getDefaultCategoryImage());
+        }
+        return cuisineVO;
     }
 
     /**

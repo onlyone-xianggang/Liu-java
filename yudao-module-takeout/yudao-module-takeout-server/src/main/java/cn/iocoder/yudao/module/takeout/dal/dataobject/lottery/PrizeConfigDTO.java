@@ -52,6 +52,11 @@ public class PrizeConfigDTO {
     private String description;
 
     /**
+     * 关联优惠券模板 ID（COUPON 类型时使用）
+     */
+    private Long couponTemplateId;
+
+    /**
      * 是否启用（0禁用/1启用）
      */
     private Integer status;

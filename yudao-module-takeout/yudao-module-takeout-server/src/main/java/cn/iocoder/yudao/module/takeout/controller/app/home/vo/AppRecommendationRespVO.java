@@ -23,6 +23,9 @@ public class AppRecommendationRespVO {
     @Schema(description = "菜系编号", example = "1")
     private Integer cuisine;
 
+    @Schema(description = "菜系名称", example = "家常小炒")
+    private String cuisineName;
+
     @Schema(description = "温馨提示", example = "经典川菜，香辣可口")
     private String prompt;
 

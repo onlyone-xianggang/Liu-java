@@ -35,6 +35,22 @@ public class OrderRespVO {
     @ExcelProperty("取餐点ID")
     private Long deliveryPointId;
 
+    @Schema(description = "取餐点名称", example = "总部大楼")
+    @ExcelProperty("取餐点名称")
+    private String deliveryPointName;
+
+    @Schema(description = "取餐地址", example = "总部大楼 北京市海淀区")
+    @ExcelProperty("取餐地址")
+    private String pickupAddress;
+
+    @Schema(description = "取餐码", example = "123456")
+    @ExcelProperty("取餐码")
+    private String pickupCode;
+
+    @Schema(description = "使用积分数", example = "100")
+    @ExcelProperty("使用积分")
+    private Integer usedPoints;
+
     @Schema(description = "餐段类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("餐段类型")
     private Integer mealType;
@@ -72,6 +88,10 @@ public class OrderRespVO {
     @Schema(description = "订单状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("订单状态")
     private Integer status;
+
+    @Schema(description = "订单状态名称", example = "待取餐")
+    @ExcelProperty("状态名称")
+    private String statusName;
 
     @Schema(description = "支付订单编号", example = "5120")
     private Long payOrderId;

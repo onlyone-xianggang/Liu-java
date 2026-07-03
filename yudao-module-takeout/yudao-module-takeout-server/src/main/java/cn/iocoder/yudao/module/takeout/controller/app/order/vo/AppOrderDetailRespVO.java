@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.takeout.controller.app.order.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -43,6 +44,12 @@ public class AppOrderDetailRespVO {
     @Schema(description = "取餐点电话", example = "010-87654321")
     private String deliveryPointPhone;
 
+    @Schema(description = "取餐地址快照", example = "总部大楼 北京市海淀区")
+    private String pickupAddress;
+
+    @Schema(description = "取餐码", example = "123456")
+    private String pickupCode;
+
     // ========== 订单信息 ==========
 
     @Schema(description = "餐段类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -52,6 +59,7 @@ public class AppOrderDetailRespVO {
     private String mealTypeName;
 
     @Schema(description = "期望取餐日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2025-01-15")
+    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate expectedDate;
 
     @Schema(description = "订单状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -133,6 +141,9 @@ public class AppOrderDetailRespVO {
     @Schema(description = "订单商品详情")
     @Data
     public static class OrderItemDetail {
+
+        @Schema(description = "订单明细ID", example = "1024")
+        private Long orderItemId;
 
         @Schema(description = "菜品ID", example = "2048")
         private Long dishId;

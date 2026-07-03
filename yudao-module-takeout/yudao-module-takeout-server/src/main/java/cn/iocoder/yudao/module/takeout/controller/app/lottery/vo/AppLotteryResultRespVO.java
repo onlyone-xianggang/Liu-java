@@ -28,6 +28,15 @@ public class AppLotteryResultRespVO {
     @Schema(description = "奖品类型", example = "1")
     private Integer prizeType;
 
+    @Schema(description = "奖品类型编码", example = "COUPON")
+    private String prizeTypeCode;
+
+    @Schema(description = "抽奖记录ID", example = "100")
+    private Long recordId;
+
+    @Schema(description = "剩余抽奖次数", example = "0")
+    private Integer remainingChances;
+
     @Schema(description = "奖品价值", example = "1000")
     private Integer prizeValue;
 

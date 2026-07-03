@@ -70,6 +70,11 @@ public interface MerchantCuisineService {
     List<MerchantCuisineDO> getMerchantCuisineListByMerchantId(Long merchantId);
 
     /**
+     * 获得商家的菜系列表（店主管理，含停用）
+     */
+    List<MerchantCuisineDO> getMerchantCuisineManageListByMerchantId(Long merchantId);
+
+    /**
      * 批量添加商家菜系
      *
      * @param merchantId 商家ID

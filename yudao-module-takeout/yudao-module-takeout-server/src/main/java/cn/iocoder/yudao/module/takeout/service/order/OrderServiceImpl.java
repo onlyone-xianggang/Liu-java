@@ -1,19 +1,70 @@
 package cn.iocoder.yudao.module.takeout.service.order;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderDeliveryPointStatItemRespVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderPageReqVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderSummaryRespVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderTrendItemRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.order.vo.AppOrderCreateReqVO;
+import cn.iocoder.yudao.module.takeout.controller.app.order.vo.AppOrderSettlementReqVO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderItemDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderItemDTO;
+import cn.iocoder.yudao.module.takeout.dal.mysql.order.OrderItemMapper;
 import cn.iocoder.yudao.module.takeout.dal.mysql.order.OrderMapper;
+import cn.iocoder.yudao.module.takeout.service.dish.DishService;
+import cn.iocoder.yudao.module.takeout.controller.app.order.vo.AppOrderSettlementRespVO;
+import cn.iocoder.yudao.module.takeout.service.points.TakeoutPointsService;
+import cn.iocoder.yudao.module.takeout.service.points.PointsDeductCalcResult;
+import cn.iocoder.yudao.module.member.api.config.MemberConfigApi;
+import cn.iocoder.yudao.module.member.api.config.dto.MemberConfigRespDTO;
+import cn.iocoder.yudao.module.member.api.user.MemberUserApi;
+import cn.iocoder.yudao.module.member.api.user.dto.MemberUserRespDTO;
+import cn.iocoder.yudao.module.takeout.service.coupon.TakeoutCouponService;
+import cn.iocoder.yudao.module.takeout.service.schedule.MerchantScheduleValidateService;
+import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
+import cn.iocoder.yudao.module.takeout.enums.TakeoutOrderStatusEnum;
+import cn.iocoder.yudao.module.takeout.service.message.TakeoutOrderMessageService;
+import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import cn.iocoder.yudao.module.takeout.controller.admin.inventory.vo.DishInventoryOperateReqVO;
+import cn.iocoder.yudao.module.takeout.framework.order.config.TakeoutOrderProperties;
+import cn.iocoder.yudao.module.pay.api.order.PayOrderApi;
+import cn.iocoder.yudao.module.pay.api.order.dto.PayOrderCreateReqDTO;
+import cn.iocoder.yudao.module.pay.api.order.dto.PayOrderRespDTO;
+import cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.coupon.UserCouponDO;
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.RandomUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.annotation.Resource;
+
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.addTime;
+import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.minusTime;
+import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
 import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.*;
 
 /**
@@ -29,14 +80,55 @@ public class OrderServiceImpl implements OrderService {
     @Resource
     private OrderMapper orderMapper;
 
-    // 订单状态常量
-    private static final Integer STATUS_PENDING_PAYMENT = 0; // 待支付
-    private static final Integer STATUS_PAID = 1; // 已支付
-    private static final Integer STATUS_PREPARING = 2; // 制作中
-    private static final Integer STATUS_READY = 3; // 待取餐
-    private static final Integer STATUS_COMPLETED = 4; // 已完成
-    private static final Integer STATUS_CANCELED = 5; // 已取消
-    private static final Integer STATUS_TIMEOUT = 6; // 超时未取
+    @Resource
+    private OrderItemMapper orderItemMapper;
+
+    @Resource
+    private DishService dishService;
+
+    @Resource
+    private TakeoutCouponService takeoutCouponService;
+
+    @Resource
+    private PayOrderApi payOrderApi;
+
+    @Resource
+    private TakeoutOrderProperties takeoutOrderProperties;
+
+    @Resource
+    private TakeoutPointsService takeoutPointsService;
+
+    @Resource
+    private MemberConfigApi memberConfigApi;
+
+    @Resource
+    private MemberUserApi memberUserApi;
+
+    @Resource
+    private MerchantScheduleValidateService merchantScheduleValidateService;
+
+    @Resource
+    private DeliveryPointService deliveryPointService;
+
+    @Resource
+    private DishInventoryService dishInventoryService;
+
+    @Resource
+    private TakeoutOrderMessageService takeoutOrderMessageService;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    private static final String PICKUP_REMIND_KEY_PREFIX = "takeout:pickup-remind:";
+    private static final String CANCEL_REASON_PAY_TIMEOUT = "支付超时，系统自动取消";
+    private static final String TIMEOUT_REASON_PICKUP = "超时未取，系统自动关闭";
+    private static final String AUTO_CONFIRM_REASON = "超时未确认，系统自动完成取餐";
+    private static final Integer STATUS_PENDING_PAYMENT = TakeoutOrderStatusEnum.PENDING_PAYMENT.getStatus();
+    private static final Integer STATUS_WAITING_PREP = TakeoutOrderStatusEnum.WAITING_PREP.getStatus();
+    private static final Integer STATUS_DELIVERING = TakeoutOrderStatusEnum.DELIVERING.getStatus();
+    private static final Integer STATUS_DELIVERED = TakeoutOrderStatusEnum.DELIVERED.getStatus();
+    private static final Integer STATUS_COMPLETED = TakeoutOrderStatusEnum.COMPLETED.getStatus();
+    private static final Integer STATUS_CANCELED = TakeoutOrderStatusEnum.CANCELED.getStatus();
 
     @Override
     public void validateOrderExists(Long id) {
@@ -104,14 +196,13 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw exception(ORDER_NOT_EXISTS);
         }
-        if (!STATUS_PAID.equals(order.getStatus())) {
+        if (!STATUS_WAITING_PREP.equals(order.getStatus())) {
             throw exception(ORDER_STATUS_INVALID);
         }
 
-        // 更新为制作中
+        // 记录接单时间，状态仍为待出餐
         OrderDO updateObj = new OrderDO();
         updateObj.setId(id);
-        updateObj.setStatus(STATUS_PREPARING);
         updateObj.setAcceptedTime(LocalDateTime.now());
         orderMapper.updateById(updateObj);
 
@@ -125,11 +216,11 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw exception(ORDER_NOT_EXISTS);
         }
-        if (!STATUS_PREPARING.equals(order.getStatus())) {
+        if (!STATUS_WAITING_PREP.equals(order.getStatus())) {
             throw exception(ORDER_STATUS_INVALID);
         }
 
-        // 更新制作开始时间
+        // 记录开始制作时间
         OrderDO updateObj = new OrderDO();
         updateObj.setId(id);
         updateObj.setPreparingTime(LocalDateTime.now());
@@ -145,18 +236,18 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw exception(ORDER_NOT_EXISTS);
         }
-        if (!STATUS_PREPARING.equals(order.getStatus())) {
+        if (!STATUS_WAITING_PREP.equals(order.getStatus())) {
             throw exception(ORDER_STATUS_INVALID);
         }
 
-        // 更新为待取餐
+        // 店长出餐 → 配送中
         OrderDO updateObj = new OrderDO();
         updateObj.setId(id);
-        updateObj.setStatus(STATUS_READY);
+        updateObj.setStatus(STATUS_DELIVERING);
         updateObj.setReadyTime(LocalDateTime.now());
         orderMapper.updateById(updateObj);
 
-        log.info("制作完成：订单ID={}, 订单号={}", order.getId(), order.getOrderNo());
+        log.info("出餐配送：订单ID={}, 订单号={}", order.getId(), order.getOrderNo());
     }
 
     @Override
@@ -166,15 +257,18 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw exception(ORDER_NOT_EXISTS);
         }
-        if (!STATUS_READY.equals(order.getStatus())) {
-            throw exception(ORDER_STATUS_INVALID);
+        if (!STATUS_DELIVERING.equals(order.getStatus())) {
+            throw exception(ORDER_DELIVER_FAIL_STATUS);
         }
 
-        // 更新送达时间
+        // 配送员送达 → 已送达
         OrderDO updateObj = new OrderDO();
         updateObj.setId(id);
+        updateObj.setStatus(STATUS_DELIVERED);
         updateObj.setDeliveredTime(LocalDateTime.now());
         orderMapper.updateById(updateObj);
+
+        takeoutOrderMessageService.sendOrderReadyMessage(order);
 
         log.info("确认送达：订单ID={}, 订单号={}", order.getId(), order.getOrderNo());
     }
@@ -186,16 +280,18 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw exception(ORDER_NOT_EXISTS);
         }
-        if (!STATUS_READY.equals(order.getStatus())) {
-            throw exception(ORDER_STATUS_INVALID);
+        if (!STATUS_DELIVERED.equals(order.getStatus())) {
+            throw exception(ORDER_CONFIRM_PICKUP_FAIL_STATUS);
         }
 
-        // 更新为已完成
+        // 用户确认取餐 → 已完成
         OrderDO updateObj = new OrderDO();
         updateObj.setId(id);
         updateObj.setStatus(STATUS_COMPLETED);
         updateObj.setCompletedTime(LocalDateTime.now());
         orderMapper.updateById(updateObj);
+
+        takeoutPointsService.grantOrderCompletePoints(order);
 
         log.info("订单完成：订单ID={}, 订单号={}", order.getId(), order.getOrderNo());
     }
@@ -209,20 +305,177 @@ public class OrderServiceImpl implements OrderService {
         }
         
         // 只有待支付、已支付状态才能取消
-        if (!STATUS_PENDING_PAYMENT.equals(order.getStatus()) && 
-            !STATUS_PAID.equals(order.getStatus())) {
+        if (!STATUS_PENDING_PAYMENT.equals(order.getStatus()) &&
+            !STATUS_WAITING_PREP.equals(order.getStatus())) {
             throw exception(ORDER_STATUS_INVALID);
         }
 
         // 更新为已取消
+        doCancelOrder(order, cancelReason);
+    }
+
+    private void doCancelOrder(OrderDO order, String cancelReason) {
         OrderDO updateObj = new OrderDO();
-        updateObj.setId(id);
+        updateObj.setId(order.getId());
         updateObj.setStatus(STATUS_CANCELED);
         updateObj.setCanceledTime(LocalDateTime.now());
         updateObj.setCancelReason(cancelReason);
         orderMapper.updateById(updateObj);
 
+        takeoutPointsService.restorePointsOnCancel(order.getUserId(), order.getId());
+        takeoutCouponService.restoreCouponOnCancel(order.getUserId(), order.getId(), order.getCouponId());
+        restoreOrderItemsStock(order);
+
         log.info("订单取消：订单ID={}, 订单号={}, 取消原因={}", order.getId(), order.getOrderNo(), cancelReason);
+    }
+
+    @Override
+    public int timeoutUnpickedOrdersBySystem() {
+        return autoConfirmDeliveredOrders();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int autoConfirmDeliveredOrders() {
+        List<OrderDO> orders = orderMapper.selectListByStatus(STATUS_DELIVERED);
+        if (CollUtil.isEmpty(orders)) {
+            return 0;
+        }
+        int count = 0;
+        for (OrderDO order : orders) {
+            try {
+                if (!shouldAutoConfirmPickup(order)) {
+                    continue;
+                }
+                confirmCompleted(order.getId());
+                count++;
+            } catch (Throwable e) {
+                log.error("[autoConfirmDeliveredOrders][order({}) 自动确认取餐异常]", order.getId(), e);
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 配送员已确认送达后，满足以下任一条件则自动完成取餐：
+     * 1. 当前时间已超过该订单取餐截止时刻（含宽限）
+     * 2. 送达后超过配置的时长（默认 3 小时）用户仍未确认
+     */
+    private boolean shouldAutoConfirmPickup(OrderDO order) {
+        if (!STATUS_DELIVERED.equals(order.getStatus()) || order.getDeliveredTime() == null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime pickupDeadline = resolvePickupDeadline(order);
+        if (pickupDeadline != null && now.isAfter(pickupDeadline)) {
+            return true;
+        }
+        Duration afterDelivered = takeoutOrderProperties.getAutoConfirmHoursAfterDelivered();
+        if (afterDelivered != null && !afterDelivered.isZero() && !afterDelivered.isNegative()) {
+            return order.getDeliveredTime().plus(afterDelivered).isBefore(now);
+        }
+        return false;
+    }
+
+    /** 期望取餐日 + 餐段截止时刻 + 宽限 */
+    private LocalDateTime resolvePickupDeadline(OrderDO order) {
+        if (order.getExpectedDate() == null) {
+            return null;
+        }
+        LocalTime pickupEnd = resolvePickupEndTime(order.getMealType());
+        return order.getExpectedDate()
+                .atTime(pickupEnd)
+                .plus(takeoutOrderProperties.getPickupGraceAfterEnd());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void timeoutUnpickedOrderOne(OrderDO order) {
+        if (order == null || !shouldAutoConfirmPickup(order)) {
+            return;
+        }
+        confirmCompleted(order.getId());
+        log.info("订单自动确认取餐：订单ID={}, 订单号={}", order.getId(), order.getOrderNo());
+    }
+
+    private LocalTime resolvePickupEndTime(Integer mealType) {
+        String endTime = mealType != null && mealType == 2
+                ? takeoutOrderProperties.getDinnerPickupEndTime()
+                : takeoutOrderProperties.getLunchPickupEndTime();
+        return LocalTime.parse(endTime);
+    }
+
+    @Override
+    public int cancelOrderBySystem() {
+        LocalDateTime createExpireBefore = minusTime(takeoutOrderProperties.getPayExpireTime());
+        List<OrderDO> orders = orderMapper.selectListPendingPaymentExpired(createExpireBefore);
+        if (CollUtil.isEmpty(orders)) {
+            return 0;
+        }
+        int count = 0;
+        for (OrderDO order : orders) {
+            try {
+                cancelOrderBySystemOne(order);
+                count++;
+            } catch (Throwable e) {
+                log.error("[cancelOrderBySystem][order({}) 过期订单异常]", order.getId(), e);
+            }
+        }
+        return count;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelOrderBySystemOne(OrderDO order) {
+        if (order == null || !STATUS_PENDING_PAYMENT.equals(order.getStatus())) {
+            return;
+        }
+        if (order.getPayOrderId() != null) {
+            PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId()).getCheckedData();
+            if (payOrder != null && PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
+                log.warn("[cancelOrderBySystem][order({}) 支付单已支付（回调延迟），跳过取消]", order.getId());
+                return;
+            }
+        }
+        doCancelOrder(order, CANCEL_REASON_PAY_TIMEOUT);
+    }
+
+    @Override
+    public int sendPickupRemindersBySystem() {
+        List<OrderDO> orders = orderMapper.selectListByStatusAndExpectedDateLte(STATUS_DELIVERED, LocalDate.now());
+        if (CollUtil.isEmpty(orders)) {
+            return 0;
+        }
+        int count = 0;
+        LocalDate today = LocalDate.now();
+        for (OrderDO order : orders) {
+            try {
+                if (!today.equals(order.getExpectedDate())) {
+                    continue;
+                }
+                if (!shouldSendPickupRemind(order)) {
+                    continue;
+                }
+                String key = PICKUP_REMIND_KEY_PREFIX + order.getId();
+                if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(key))) {
+                    continue;
+                }
+                takeoutOrderMessageService.sendPickupRemindMessage(order);
+                stringRedisTemplate.opsForValue().set(key, "1",
+                        takeoutOrderProperties.getPickupGraceAfterEnd().plusHours(6));
+                count++;
+            } catch (Throwable e) {
+                log.error("[sendPickupRemindersBySystem][order({}) 提醒异常]", order.getId(), e);
+            }
+        }
+        return count;
+    }
+
+    private boolean shouldSendPickupRemind(OrderDO order) {
+        LocalTime pickupEnd = resolvePickupEndTime(order.getMealType());
+        LocalTime remindStart = pickupEnd.minus(takeoutOrderProperties.getPickupRemindBeforeEnd());
+        LocalTime now = LocalTime.now();
+        return !now.isBefore(remindStart) && now.isBefore(pickupEnd.plus(takeoutOrderProperties.getPickupGraceAfterEnd()));
     }
 
     @Override
@@ -243,6 +496,509 @@ public class OrderServiceImpl implements OrderService {
         orderMapper.deleteById(id);
 
         log.info("订单删除：订单ID={}, 订单号={}", order.getId(), order.getOrderNo());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createAppOrder(Long userId, AppOrderCreateReqVO createReqVO) {
+        merchantScheduleValidateService.validateOrderMealTime(
+                createReqVO.getMerchantId(), createReqVO.getMealType(), createReqVO.getExpectedDate());
+        DeliveryPointDO deliveryPoint = deliveryPointService.validateDeliveryPointForOrder(
+                createReqVO.getMerchantId(), createReqVO.getDeliveryPointId());
+        validateOrderItemsStock(createReqVO);
+        OrderPriceCalc priceCalc = calcOrderPrice(userId, createReqVO);
+
+        String orderNo = "TO" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
+                + RandomUtil.randomNumbers(4);
+
+        List<OrderItemDTO> itemDTOList = new ArrayList<>();
+        for (AppOrderSettlementReqVO.Item item : createReqVO.getItems()) {
+            DishDO dish = dishService.getDish(item.getDishId());
+            if (dish == null) {
+                throw exception(DISH_NOT_EXISTS);
+            }
+            int subtotal = item.getPrice() * item.getCount();
+            String cover = dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()
+                    ? dish.getCoverImages().get(0) : null;
+            itemDTOList.add(OrderItemDTO.builder()
+                    .dishId(dish.getId())
+                    .dishName(dish.getName())
+                    .dishImage(cover)
+                    .dishType(dish.getProductType())
+                    .unitPrice(item.getPrice())
+                    .quantity(item.getCount())
+                    .subtotal(subtotal)
+                    .specification(item.getSpecType())
+                    .build());
+        }
+
+        String notes = createReqVO.getUserRemark() != null ? createReqVO.getUserRemark() : createReqVO.getNotes();
+        LocalDateTime autoCancelTime = addTime(takeoutOrderProperties.getPayExpireTime());
+        OrderDO order = OrderDO.builder()
+                .orderNo(orderNo)
+                .merchantId(createReqVO.getMerchantId())
+                .userId(userId)
+                .deliveryPointId(createReqVO.getDeliveryPointId())
+                .pickupAddress(buildPickupAddressSnapshot(deliveryPoint))
+                .mealType(createReqVO.getMealType())
+                .expectedDate(createReqVO.getExpectedDate())
+                .items(itemDTOList)
+                .originalAmount(priceCalc.originalAmount)
+                .discountAmount(priceCalc.discountAmount)
+                .totalAmount(priceCalc.totalAmount)
+                .couponId(createReqVO.getCouponId())
+                .usedPoints(priceCalc.usedPoints)
+                .notes(notes)
+                .status(STATUS_PENDING_PAYMENT)
+                .autoCancelTime(autoCancelTime)
+                .build();
+        orderMapper.insert(order);
+
+        for (AppOrderSettlementReqVO.Item item : createReqVO.getItems()) {
+            DishDO dish = dishService.getDish(item.getDishId());
+            String cover = dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()
+                    ? dish.getCoverImages().get(0) : null;
+            OrderItemDO orderItem = OrderItemDO.builder()
+                    .orderId(order.getId())
+                    .dishId(item.getDishId())
+                    .productType(dish.getProductType())
+                    .dishName(dish.getName())
+                    .dishImg(cover)
+                    .price(item.getPrice())
+                    .quantity(item.getCount())
+                    .subtotal(item.getPrice() * item.getCount())
+                    .specification(item.getSpecType() != null ? item.getSpecType() : "")
+                    .merchantCuisineId(dish.getMerchantCuisineId())
+                    .build();
+            orderItemMapper.insert(orderItem);
+        }
+
+        decreaseOrderItemsStock(order, createReqVO);
+
+        if (createReqVO.getCouponId() != null) {
+            takeoutCouponService.markCouponUsed(userId, createReqVO.getCouponId(), order.getId());
+        }
+        if (priceCalc.usedPoints != null && priceCalc.usedPoints > 0) {
+            takeoutPointsService.usePoints(userId, priceCalc.usedPoints, order.getId());
+        }
+
+        if (priceCalc.totalAmount > 0) {
+            createPayOrder(order, itemDTOList);
+        } else {
+            OrderDO paidUpdate = new OrderDO();
+            paidUpdate.setId(order.getId());
+            paidUpdate.setStatus(STATUS_WAITING_PREP);
+            paidUpdate.setPaymentTime(LocalDateTime.now());
+            orderMapper.updateById(paidUpdate);
+            order.setStatus(STATUS_WAITING_PREP);
+        }
+
+        log.info("App 创建订单：orderId={}, orderNo={}, userId={}, payOrderId={}",
+                order.getId(), orderNo, userId, order.getPayOrderId());
+        return order.getId();
+    }
+
+    private void createPayOrder(OrderDO order, List<OrderItemDTO> itemDTOList) {
+        String subject = itemDTOList.isEmpty() ? "外卖订单" : itemDTOList.get(0).getDishName();
+        subject = StrUtil.maxLength(subject, PayOrderCreateReqDTO.SUBJECT_MAX_LENGTH);
+        Long payOrderId = payOrderApi.createOrder(new PayOrderCreateReqDTO()
+                .setAppKey(takeoutOrderProperties.getPayAppKey())
+                .setUserIp(getClientIP())
+                .setUserId(order.getUserId())
+                .setUserType(UserTypeEnum.MEMBER.getValue())
+                .setMerchantOrderId(String.valueOf(order.getId()))
+                .setSubject(subject)
+                .setBody("外卖订单")
+                .setPrice(order.getTotalAmount())
+                .setExpireTime(addTime(takeoutOrderProperties.getPayExpireTime()))).getCheckedData();
+        orderMapper.updateById(new OrderDO().setId(order.getId()).setPayOrderId(payOrderId));
+        order.setPayOrderId(payOrderId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateOrderPaid(Long id, Long payOrderId) {
+        OrderDO order = getOrder(id);
+        if (order == null) {
+            throw exception(ORDER_NOT_EXISTS);
+        }
+        if (!STATUS_PENDING_PAYMENT.equals(order.getStatus())) {
+            if (ObjectUtil.equals(order.getPayOrderId(), payOrderId)) {
+                log.warn("[updateOrderPaid][order({}) 已支付，且支付单号相同({})，直接返回]", id, payOrderId);
+                return;
+            }
+            throw exception(ORDER_UPDATE_PAID_FAIL);
+        }
+        PayOrderRespDTO payOrder = payOrderApi.getOrder(payOrderId).getCheckedData();
+        if (payOrder == null || !PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
+            throw exception(ORDER_UPDATE_PAID_FAIL);
+        }
+        if (!ObjectUtil.equals(payOrder.getMerchantOrderId(), String.valueOf(id))) {
+            throw exception(ORDER_UPDATE_PAID_FAIL);
+        }
+        OrderDO updateObj = new OrderDO();
+        updateObj.setId(id);
+        updateObj.setStatus(STATUS_WAITING_PREP);
+        updateObj.setPayOrderId(payOrderId);
+        updateObj.setPaymentTime(LocalDateTime.now());
+        updateObj.setPickupCode(generateUniquePickupCode());
+        orderMapper.updateById(updateObj);
+        log.info("订单支付成功：orderId={}, payOrderId={}", id, payOrderId);
+    }
+
+    @Override
+    public AppOrderSettlementRespVO settlementAppOrder(Long userId, AppOrderSettlementReqVO settlementReqVO) {
+        merchantScheduleValidateService.validateOrderMealTime(
+                settlementReqVO.getMerchantId(), settlementReqVO.getMealType(), settlementReqVO.getExpectedDate());
+        if (settlementReqVO.getDeliveryPointId() != null) {
+            deliveryPointService.validateDeliveryPointForOrder(
+                    settlementReqVO.getMerchantId(), settlementReqVO.getDeliveryPointId());
+        }
+        validateOrderItemsStock(settlementReqVO);
+        OrderPriceCalc priceCalc = calcOrderPrice(userId, settlementReqVO);
+        AppOrderSettlementRespVO resp = new AppOrderSettlementRespVO();
+        resp.setTotalPrice(priceCalc.originalAmount);
+        resp.setDiscountPrice(priceCalc.discountAmount);
+        resp.setPayPrice(priceCalc.totalAmount);
+        AppOrderSettlementRespVO.PriceInfo price = resp.getPrice();
+        if (price == null) {
+            price = new AppOrderSettlementRespVO.PriceInfo();
+            resp.setPrice(price);
+        }
+        price.setCouponPrice(priceCalc.couponDiscount);
+        price.setPointPrice(priceCalc.pointDiscount);
+        price.setTotalPrice(priceCalc.originalAmount);
+        price.setDiscountPrice(priceCalc.discountAmount);
+        price.setPayPrice(priceCalc.totalAmount);
+        resp.setPointInfo(buildPointInfo(userId, priceCalc.originalAmount - priceCalc.couponDiscount));
+        return resp;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long repayOrder(Long userId, Long orderId) {
+        OrderDO order = getOrder(orderId);
+        if (order == null || !order.getUserId().equals(userId)) {
+            throw exception(ORDER_NOT_EXISTS);
+        }
+        if (!STATUS_PENDING_PAYMENT.equals(order.getStatus())) {
+            throw exception(ORDER_STATUS_INVALID);
+        }
+        if (order.getPayOrderId() != null) {
+            PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId()).getCheckedData();
+            if (payOrder != null) {
+                if (PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
+                    updateOrderPaid(orderId, order.getPayOrderId());
+                    return order.getPayOrderId();
+                }
+                if (PayOrderStatusEnum.isWaiting(payOrder.getStatus())) {
+                    return order.getPayOrderId();
+                }
+            }
+        }
+        List<OrderItemDO> items = orderItemMapper.selectListByOrderId(orderId);
+        List<OrderItemDTO> itemDTOList = items.stream().map(item -> OrderItemDTO.builder()
+                .dishId(item.getDishId())
+                .dishName(item.getDishName())
+                .unitPrice(item.getPrice())
+                .quantity(item.getQuantity())
+                .subtotal(item.getSubtotal())
+                .build()).toList();
+        createPayOrder(order, itemDTOList);
+        return order.getPayOrderId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void syncOrderPayStatus(Long userId, Long orderId) {
+        OrderDO order = getOrder(orderId);
+        if (order == null || !order.getUserId().equals(userId)) {
+            throw exception(ORDER_NOT_EXISTS);
+        }
+        if (!STATUS_PENDING_PAYMENT.equals(order.getStatus()) || order.getPayOrderId() == null) {
+            return;
+        }
+        PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId()).getCheckedData();
+        if (payOrder != null && PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
+            updateOrderPaid(orderId, order.getPayOrderId());
+        }
+    }
+
+    private OrderPriceCalc calcOrderPrice(Long userId, AppOrderSettlementReqVO req) {
+        int originalAmount = req.getItems().stream()
+                .mapToInt(item -> item.getPrice() * item.getCount())
+                .sum();
+        int couponDiscount = 0;
+        if (req.getCouponId() != null) {
+            UserCouponDO coupon = takeoutCouponService.validateAndGetUsableCoupon(
+                    userId, req.getCouponId(), req.getMerchantId(), originalAmount);
+            couponDiscount = takeoutCouponService.calcDiscountAmount(coupon, originalAmount);
+        }
+        int afterCoupon = Math.max(originalAmount - couponDiscount, 0);
+        PointsDeductCalcResult pointResult = takeoutPointsService.calcDeductAmount(
+                userId, afterCoupon, req.getUsePoints());
+        int pointDiscount = pointResult.getDeductAmount();
+        int discountAmount = couponDiscount + pointDiscount;
+        int totalAmount = Math.max(originalAmount - discountAmount, 0);
+        return new OrderPriceCalc(originalAmount, couponDiscount, pointDiscount, discountAmount,
+                totalAmount, pointResult.getUsePoints());
+    }
+
+    private AppOrderSettlementRespVO.PointInfo buildPointInfo(Long userId, int orderAmountAfterCoupon) {
+        AppOrderSettlementRespVO.PointInfo pointInfo = new AppOrderSettlementRespVO.PointInfo();
+        MemberUserRespDTO user = memberUserApi.getUser(userId).getCheckedData();
+        int balance = user != null && user.getPoint() != null ? user.getPoint() : 0;
+        pointInfo.setBalance(balance);
+        MemberConfigRespDTO config = memberConfigApi.getConfig().getCheckedData();
+        boolean enabled = config != null && Boolean.TRUE.equals(config.getPointTradeDeductEnable());
+        pointInfo.setEnabled(enabled);
+        int unitPrice = config != null && config.getPointTradeDeductUnitPrice() != null
+                ? config.getPointTradeDeductUnitPrice() : 1;
+        pointInfo.setUnitPrice(unitPrice);
+        if (!enabled || balance <= 0 || orderAmountAfterCoupon <= 0) {
+            pointInfo.setMaxUsePoints(0);
+            return pointInfo;
+        }
+        int maxDeduct = config.getPointTradeDeductMaxPrice() != null
+                ? config.getPointTradeDeductMaxPrice() : orderAmountAfterCoupon;
+        maxDeduct = Math.min(maxDeduct, orderAmountAfterCoupon);
+        int maxByBalance = balance * unitPrice;
+        maxDeduct = Math.min(maxDeduct, maxByBalance);
+        pointInfo.setMaxUsePoints(maxDeduct / unitPrice);
+        return pointInfo;
+    }
+
+    private String buildPickupAddressSnapshot(DeliveryPointDO point) {
+        if (point == null) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (StrUtil.isNotBlank(point.getPointName())) {
+            sb.append(point.getPointName()).append(' ');
+        }
+        if (StrUtil.isNotBlank(point.getProvince())) {
+            sb.append(point.getProvince());
+        }
+        if (StrUtil.isNotBlank(point.getCity())) {
+            sb.append(point.getCity());
+        }
+        if (StrUtil.isNotBlank(point.getDistrict())) {
+            sb.append(point.getDistrict());
+        }
+        if (StrUtil.isNotBlank(point.getAddressDetail())) {
+            sb.append(point.getAddressDetail());
+        }
+        return sb.toString().trim();
+    }
+
+    private void validateOrderItemsStock(AppOrderSettlementReqVO req) {
+        for (AppOrderSettlementReqVO.Item item : req.getItems()) {
+            if (!dishInventoryService.checkStockAvailable(req.getMerchantId(), item.getDishId(),
+                    req.getDeliveryPointId(), req.getExpectedDate(), req.getMealType(), item.getCount())) {
+                throw exception(INVENTORY_NOT_ENOUGH);
+            }
+        }
+    }
+
+    private void decreaseOrderItemsStock(OrderDO order, AppOrderSettlementReqVO req) {
+        for (AppOrderSettlementReqVO.Item item : req.getItems()) {
+            DishInventoryOperateReqVO operateReqVO = new DishInventoryOperateReqVO();
+            operateReqVO.setMerchantId(order.getMerchantId());
+            operateReqVO.setDishId(item.getDishId());
+            operateReqVO.setDeliveryPointId(order.getDeliveryPointId());
+            operateReqVO.setInventoryDate(order.getExpectedDate());
+            operateReqVO.setTimeSlot(order.getMealType());
+            operateReqVO.setQuantity(item.getCount());
+            operateReqVO.setReason("订单创建扣减，订单号=" + order.getOrderNo());
+            dishInventoryService.decreaseStock(operateReqVO);
+        }
+    }
+
+    private void restoreOrderItemsStock(OrderDO order) {
+        List<OrderItemDO> items = orderItemMapper.selectListByOrderId(order.getId());
+        if (CollUtil.isEmpty(items)) {
+            return;
+        }
+        for (OrderItemDO item : items) {
+            DishInventoryOperateReqVO operateReqVO = new DishInventoryOperateReqVO();
+            operateReqVO.setMerchantId(order.getMerchantId());
+            operateReqVO.setDishId(item.getDishId());
+            operateReqVO.setDeliveryPointId(order.getDeliveryPointId());
+            operateReqVO.setInventoryDate(order.getExpectedDate());
+            operateReqVO.setTimeSlot(order.getMealType());
+            operateReqVO.setQuantity(item.getQuantity());
+            operateReqVO.setReason("订单取消恢复，订单号=" + order.getOrderNo());
+            try {
+                dishInventoryService.increaseStock(operateReqVO);
+            } catch (Exception ex) {
+                log.warn("[restoreOrderItemsStock][order({}) dish({}) 恢复库存失败]", order.getId(), item.getDishId(), ex);
+            }
+        }
+    }
+
+    private static class OrderPriceCalc {
+        private final int originalAmount;
+        private final int couponDiscount;
+        private final int pointDiscount;
+        private final int discountAmount;
+        private final int totalAmount;
+        private final Integer usedPoints;
+
+        private OrderPriceCalc(int originalAmount, int couponDiscount, int pointDiscount,
+                               int discountAmount, int totalAmount, Integer usedPoints) {
+            this.originalAmount = originalAmount;
+            this.couponDiscount = couponDiscount;
+            this.pointDiscount = pointDiscount;
+            this.discountAmount = discountAmount;
+            this.totalAmount = totalAmount;
+            this.usedPoints = usedPoints;
+        }
+    }
+
+    @Override
+    public List<OrderItemDO> getOrderItemList(Long orderId) {
+        return orderItemMapper.selectListByOrderId(orderId);
+    }
+
+    @Override
+    public Map<String, Long> getOrderCountMapByUserId(Long userId) {
+        Map<String, Long> map = new HashMap<>();
+        map.put("all", orderMapper.selectCountByUserIdAndStatus(userId, null));
+        map.put("unpaid", orderMapper.selectCountByUserIdAndStatus(userId, STATUS_PENDING_PAYMENT));
+        map.put("waitingPrep", orderMapper.selectCountByUserIdAndStatus(userId, STATUS_WAITING_PREP));
+        map.put("delivering", orderMapper.selectCountByUserIdAndStatus(userId, STATUS_DELIVERING));
+        map.put("delivered", orderMapper.selectCountByUserIdAndStatus(userId, STATUS_DELIVERED));
+        map.put("completed", orderMapper.selectCountByUserIdAndStatus(userId, STATUS_COMPLETED));
+        map.put("cancelled", orderMapper.selectCountByUserIdAndStatus(userId, STATUS_CANCELED));
+        return map;
+    }
+
+    @Override
+    public OrderDO getOrderByPickupCode(String pickupCode) {
+        if (pickupCode == null || pickupCode.isBlank()) {
+            return null;
+        }
+        return orderMapper.selectByPickupCode(pickupCode.trim());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void pickUpOrderByPickupCode(String pickupCode) {
+        OrderDO order = getOrderByPickupCode(pickupCode);
+        if (order == null) {
+            throw exception(ORDER_PICKUP_CODE_INVALID);
+        }
+        if (!STATUS_DELIVERING.equals(order.getStatus())) {
+            throw exception(ORDER_DELIVER_FAIL_STATUS);
+        }
+        confirmDelivered(order.getId());
+    }
+
+    private String generateUniquePickupCode() {
+        for (int i = 0; i < 5; i++) {
+            String code = RandomUtil.randomNumbers(6);
+            if (orderMapper.selectByPickupCode(code) == null) {
+                return code;
+            }
+        }
+        return RandomUtil.randomNumbers(8);
+    }
+
+    @Override
+    public OrderDO getOrderByMerchantPickupCode(Long merchantId, String pickupCode) {
+        OrderDO order = getOrderByPickupCode(pickupCode);
+        if (order == null) {
+            throw exception(ORDER_PICKUP_CODE_INVALID);
+        }
+        if (merchantId != null && order.getMerchantId() != null && !merchantId.equals(order.getMerchantId())) {
+            throw exception(ORDER_NOT_BELONG_MERCHANT);
+        }
+        return order;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void pickUpOrderByMerchantPickupCode(Long merchantId, String pickupCode) {
+        OrderDO order = getOrderByMerchantPickupCode(merchantId, pickupCode);
+        if (!STATUS_DELIVERING.equals(order.getStatus())) {
+            throw exception(ORDER_DELIVER_FAIL_STATUS);
+        }
+        confirmDelivered(order.getId());
+    }
+
+    @Override
+    public OrderSummaryRespVO getOrderSummary(OrderPageReqVO reqVO) {
+        OrderSummaryRespVO summary = new OrderSummaryRespVO();
+        summary.setOrderCount(orderMapper.selectCountByQuery(reqVO));
+        summary.setPayAmount(orderMapper.selectPayAmountByQuery(reqVO));
+        summary.setUnpaidCount(orderMapper.selectCountByQueryAndStatus(reqVO, STATUS_PENDING_PAYMENT));
+        summary.setReadyCount(orderMapper.selectCountByQueryAndStatus(reqVO, STATUS_DELIVERED));
+        summary.setCompletedCount(orderMapper.selectCountByQueryAndStatus(reqVO, STATUS_COMPLETED));
+        return summary;
+    }
+
+    private static final List<Integer> PAID_STATUSES = List.of(1, 2, 3, 4, 6);
+
+    @Override
+    public List<OrderTrendItemRespVO> getOrderTrend(Long merchantId, Integer days) {
+        int rangeDays = normalizeStatDays(days);
+        LocalDate end = LocalDate.now();
+        LocalDate start = end.minusDays(rangeDays - 1L);
+        List<OrderDO> orders = orderMapper.selectListByExpectedDateRange(merchantId, start, end);
+        Map<LocalDate, List<OrderDO>> grouped = orders.stream()
+                .filter(order -> order.getExpectedDate() != null)
+                .collect(Collectors.groupingBy(OrderDO::getExpectedDate));
+
+        List<OrderTrendItemRespVO> items = new ArrayList<>(rangeDays);
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+            List<OrderDO> dayOrders = grouped.getOrDefault(date, Collections.emptyList());
+            long orderCount = dayOrders.stream()
+                    .filter(order -> order.getStatus() != null && order.getStatus() != 5)
+                    .count();
+            long payAmount = dayOrders.stream()
+                    .filter(order -> order.getStatus() != null && PAID_STATUSES.contains(order.getStatus()))
+                    .mapToLong(order -> order.getTotalAmount() != null ? order.getTotalAmount() : 0L)
+                    .sum();
+            items.add(new OrderTrendItemRespVO(date, orderCount, payAmount));
+        }
+        return items;
+    }
+
+    @Override
+    public List<OrderDeliveryPointStatItemRespVO> getOrderDeliveryPointStat(Long merchantId, Integer days) {
+        int rangeDays = normalizeStatDays(days);
+        LocalDate end = LocalDate.now();
+        LocalDate start = end.minusDays(rangeDays - 1L);
+        List<OrderDO> orders = orderMapper.selectListByExpectedDateRange(merchantId, start, end);
+        Map<Long, List<OrderDO>> grouped = orders.stream()
+                .filter(order -> order.getDeliveryPointId() != null)
+                .filter(order -> order.getStatus() != null && order.getStatus() != 5)
+                .collect(Collectors.groupingBy(OrderDO::getDeliveryPointId));
+
+        List<OrderDeliveryPointStatItemRespVO> items = new ArrayList<>();
+        for (Map.Entry<Long, List<OrderDO>> entry : grouped.entrySet()) {
+            Long deliveryPointId = entry.getKey();
+            List<OrderDO> pointOrders = entry.getValue();
+            OrderDeliveryPointStatItemRespVO item = new OrderDeliveryPointStatItemRespVO();
+            item.setDeliveryPointId(deliveryPointId);
+            item.setOrderCount((long) pointOrders.size());
+            item.setPayAmount(pointOrders.stream()
+                    .filter(order -> PAID_STATUSES.contains(order.getStatus()))
+                    .mapToLong(order -> order.getTotalAmount() != null ? order.getTotalAmount() : 0L)
+                    .sum());
+            DeliveryPointDO point = deliveryPointService.getDeliveryPoint(deliveryPointId);
+            item.setDeliveryPointName(point != null ? point.getPointName() : "取餐点#" + deliveryPointId);
+            items.add(item);
+        }
+        items.sort(Comparator.comparing(OrderDeliveryPointStatItemRespVO::getOrderCount).reversed());
+        return items;
+    }
+
+    private int normalizeStatDays(Integer days) {
+        if (days == null || days < 1) {
+            return 7;
+        }
+        return Math.min(days, 31);
     }
 
 }

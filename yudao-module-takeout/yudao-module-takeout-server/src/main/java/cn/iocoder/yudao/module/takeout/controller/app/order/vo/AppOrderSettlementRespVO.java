@@ -26,6 +26,9 @@ public class AppOrderSettlementRespVO {
     @Schema(description = "可用优惠券")
     private List<CouponInfo> availableCoupons;
 
+    @Schema(description = "积分信息")
+    private PointInfo pointInfo;
+
     @Schema(description = "预计取餐时间")
     private String estimatedPickupTime;
 
@@ -160,8 +163,29 @@ public class AppOrderSettlementRespVO {
         @Schema(description = "优惠券减免", example = "500")
         private Integer couponPrice;
 
+        @Schema(description = "积分抵扣", example = "300")
+        private Integer pointPrice;
+
         @Schema(description = "应付金额（总）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5000")
         private Integer payPrice;
+
+    }
+
+    @Schema(description = "积分抵扣信息")
+    @Data
+    public static class PointInfo {
+
+        @Schema(description = "当前积分余额", example = "120")
+        private Integer balance;
+
+        @Schema(description = "本单最多可用积分", example = "50")
+        private Integer maxUsePoints;
+
+        @Schema(description = "1积分抵扣金额（分）", example = "1")
+        private Integer unitPrice;
+
+        @Schema(description = "是否开启积分抵扣", example = "true")
+        private Boolean enabled;
 
     }
 

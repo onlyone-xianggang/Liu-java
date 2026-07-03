@@ -66,6 +66,11 @@ public class DishInventoryDO extends BaseDO {
     private Integer remainingStock;
 
     /**
+     * 预扣库存
+     */
+    private Integer reservedStock;
+
+    /**
      * 乐观锁版本
      */
     @Version

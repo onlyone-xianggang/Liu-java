@@ -22,7 +22,15 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
+import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.LotteryRecordMapper;
+import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.UserLotteryCountMapper;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.UserLotteryCountDO;
+import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryRecordPageReqVO;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,20 +51,27 @@ public class AppTakeoutLotteryController {
     @Resource
     private LotteryRecordService lotteryRecordService;
 
+    @Resource
+    private LotteryRecordMapper lotteryRecordMapper;
+
+    @Resource
+    private UserLotteryCountMapper userLotteryCountMapper;
+
     @GetMapping("/config")
     @Operation(summary = "获得抽奖配置")
+    @PermitAll
     public CommonResult<AppLotteryConfigRespVO> getLotteryConfig() {
         Long userId = getLoginUserId();
-        
+
         try {
             // 获取当前有效的活动
             LotteryActivityDO activity = getActiveActivity();
             if (activity == null) {
                 return success(createDefaultLotteryConfig());
             }
-            
-            // 获取用户今日剩余次数
-            int todayCount = getTodayDrawCount(userId);
+
+            // 未登录用户可浏览活动与奖项，剩余次数按未使用展示
+            int todayCount = userId != null ? getTodayDrawCount(userId) : 0;
             int remainingChances = Math.max(0, activity.getDailyFreeCount() - todayCount);
             
             // 构建奖项列表
@@ -74,7 +89,7 @@ public class AppTakeoutLotteryController {
                     .rules(rules)
                     .remainingChances(remainingChances)
                     .totalChances(activity.getDailyFreeCount())
-                    .nextFreeTime(calculateNextFreeTime(userId))
+                    .nextFreeTime(userId != null ? calculateNextFreeTime(userId) : null)
                     .status(activity.getStatus())
                     .build();
             
@@ -103,22 +118,38 @@ public class AppTakeoutLotteryController {
                 return success(createNoEligibilityResult());
             }
             
-            // 执行抽奖逻辑
-            LotteryRecordDO record = createTempLotteryRecord(activity.getId(), userId);
-            
+            // 执行抽奖
+            LotteryRecordDO record = lotteryRecordService.doLottery(userId, activity.getId(), 1);
+
+            // 中奖后自动发放奖品
+            boolean winning = record.getIsWinning() != null && record.getIsWinning() == 1
+                    && !"NONE".equalsIgnoreCase(record.getPrizeType());
+            if (winning) {
+                lotteryRecordService.claimPrize(record.getId(), userId);
+            }
+
+            int remainingChances = Math.max(0, activity.getDailyFreeCount() - getTodayDrawCount(userId, activity.getId()));
+
             // 构建返回结果
             AppLotteryResultRespVO result = new AppLotteryResultRespVO();
             result.setSuccess(true);
             result.setActivityId(activity.getId());
             result.setActivityName(activity.getTitle());
-            result.setPrizeType(Integer.valueOf(record.getPrizeType()));
+            result.setRecordId(record.getId());
+            result.setWinning(winning);
+            result.setPrizeType(winning ? 1 : 0);
+            result.setPrizeTypeCode(record.getPrizeType());
             result.setPrizeName(record.getPrizeName());
             result.setPrizeValue(record.getPrizeValue());
+            result.setRemainingChances(remainingChances);
+            result.setMessage(winning ? "恭喜中奖！" : "谢谢参与");
             result.setDrawTime(LocalDateTime.now());
             
             log.info("用户 {} 参与抽奖，活动ID: {}, 奖品: {}", userId, activity.getId(), record.getPrizeName());
             return success(result);
             
+        } catch (ServiceException e) {
+            return success(createErrorResult(e.getMessage()));
         } catch (Exception e) {
             log.error("抽奖失败，用户ID: {}", userId, e);
             return success(createErrorResult("抽奖失败，请稍后重试"));
@@ -127,6 +158,7 @@ public class AppTakeoutLotteryController {
 
     @GetMapping("/rules")
     @Operation(summary = "获得抽奖规则")
+    @PermitAll
     public CommonResult<AppLotteryRulesRespVO> getLotteryRules() {
         try {
             LotteryActivityDO activity = getActiveActivity();
@@ -150,6 +182,7 @@ public class AppTakeoutLotteryController {
     @GetMapping("/winners")
     @Operation(summary = "获得中奖名单")
     @Parameter(name = "limit", description = "获取数量", example = "10")
+    @PermitAll
     public CommonResult<List<AppWinnerRespVO>> getWinners(@RequestParam(value = "limit", defaultValue = "10") Integer limit) {
         try {
             List<LotteryRecordDO> recentWinners = getRecentWinners(limit.longValue());
@@ -192,9 +225,9 @@ public class AppTakeoutLotteryController {
         
         try {
             int todayCount = getTodayDrawCount(userId);
-            
-            // 返回剩余免费次数
-            int remainingCount = Math.max(0, 3 - todayCount); // 假设每天3次免费机会
+            LotteryActivityDO activity = getActiveActivity();
+            int dailyFree = activity != null && activity.getDailyFreeCount() != null ? activity.getDailyFreeCount() : 1;
+            int remainingCount = Math.max(0, dailyFree - todayCount);
             
             return success(remainingCount);
             
@@ -207,94 +240,53 @@ public class AppTakeoutLotteryController {
     // =========================== 私有方法 ===========================
 
     /**
-     * 获取当前有效的活动（临时实现）
+     * 获取当前有效的活动
      */
     private LotteryActivityDO getActiveActivity() {
-        return LotteryActivityDO.builder()
-                .id(1L)
-                .title("每日免费抽奖")
-                .description("每日免费抽奖活动，赢取精美奖品！规则：1.每天可免费抽奖3次 2.奖品包括优惠券、积分等 3.中奖后请及时使用")
-                .prizeConfig(List.of(
-                        PrizeConfigDTO.builder()
-                                .prizeType("COUPON")
-                                .prizeName("优惠券")
-                                .prizeValue(500) // 5元优惠券
-                                .probability(100) // 10%概率
-                                .stock(100)
-                                .prizeIcon("http://example.com/coupon.png")
-                                .description("5元优惠券")
-                                .status(1)
-                                .build(),
-                        PrizeConfigDTO.builder()
-                                .prizeType("POINTS")
-                                .prizeName("积分")
-                                .prizeValue(100) // 100积分
-                                .probability(200) // 20%概率
-                                .stock(200)
-                                .prizeIcon("http://example.com/points.png")
-                                .description("100积分奖励")
-                                .status(1)
-                                .build(),
-                        PrizeConfigDTO.builder()
-                                .prizeType("NONE")
-                                .prizeName("谢谢参与")
-                                .prizeValue(0)
-                                .probability(700) // 70%概率
-                                .stock(-1) // 无限
-                                .prizeIcon("http://example.com/thanks.png")
-                                .description("谢谢参与，下次再来")
-                                .status(1)
-                                .build()
-                ))
-                .dailyFreeCount(3)
-                .status(1)
-                .build();
+        List<LotteryActivityDO> activities = lotteryActivityService.getActiveActivities();
+        return activities.isEmpty() ? null : activities.get(0);
     }
 
     /**
      * 检查用户抽奖资格
      */
     private boolean checkUserEligibility(Long userId, Long activityId) {
-        int todayCount = getTodayDrawCount(userId);
-        return todayCount < 3; // 每天最多3次
+        return lotteryRecordService.canUserLottery(userId, activityId, 1);
     }
 
     /**
-     * 创建临时抽奖记录
-     */
-    private LotteryRecordDO createTempLotteryRecord(Long activityId, Long userId) {
-        return LotteryRecordDO.builder()
-                .id(System.currentTimeMillis())
-                .userId(userId)
-                .activityId(activityId)
-                .lotteryType(1) // 免费抽奖
-                .prizeType("1")
-                .prizeName("谢谢参与")
-                .prizeValue(0)
-                .isWinning(0) // 未中奖
-                .status(1)
-                .build();
-    }
-
-    /**
-     * 获取最近中奖记录（临时实现）
+     * 获取最近中奖记录
      */
     private List<LotteryRecordDO> getRecentWinners(Long limit) {
-        return new ArrayList<>(); // 返回空列表
+        return lotteryRecordMapper.selectRecentWinners(limit.intValue());
     }
 
     /**
-     * 获取用户抽奖记录（临时实现）
+     * 获取用户抽奖记录
      */
     private PageResult<LotteryRecordDO> getUserRecords(Long userId, Integer pageNo, Integer pageSize) {
-        return new PageResult<>(new ArrayList<>(), 0L);
+        LotteryRecordPageReqVO reqVO = new LotteryRecordPageReqVO();
+        reqVO.setUserId(userId);
+        reqVO.setPageNo(pageNo);
+        reqVO.setPageSize(pageSize);
+        return lotteryRecordService.getLotteryRecordPage(reqVO);
     }
 
     /**
-     * 获取今日抽奖次数（临时实现）
+     * 获取今日免费抽奖已用次数
      */
+    private int getTodayDrawCount(Long userId, Long activityId) {
+        UserLotteryCountDO userCount = userLotteryCountMapper.selectByUserIdAndActivityIdAndDate(
+                userId, activityId, LocalDate.now());
+        return userCount != null ? userCount.getFreeCount() : 0;
+    }
+
     private int getTodayDrawCount(Long userId) {
-        return 0; // 临时返回0
+        LotteryActivityDO activity = getActiveActivity();
+        if (activity == null) {
+            return 0;
+        }
+        return getTodayDrawCount(userId, activity.getId());
     }
 
     /**

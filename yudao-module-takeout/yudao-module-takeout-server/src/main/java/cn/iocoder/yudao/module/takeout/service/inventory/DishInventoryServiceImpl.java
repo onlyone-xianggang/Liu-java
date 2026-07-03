@@ -148,15 +148,13 @@ public class DishInventoryServiceImpl implements DishInventoryService {
     @Transactional(rollbackFor = Exception.class)
     @Retryable(value = Exception.class, maxAttempts = 3, backoff = @Backoff(delay = 100))
     public boolean decreaseStock(@Valid DishInventoryOperateReqVO operateReqVO) {
-        // 获取库存记录
-        DishInventoryDO inventory = getDishInventoryByUniqueKey(
-                operateReqVO.getMerchantId(), operateReqVO.getDishId(), 
-                operateReqVO.getDeliveryPointId(), operateReqVO.getInventoryDate(), 
+        DishInventoryDO inventory = resolveInventory(
+                operateReqVO.getMerchantId(), operateReqVO.getDishId(),
+                operateReqVO.getDeliveryPointId(), operateReqVO.getInventoryDate(),
                 operateReqVO.getTimeSlot());
-        
         if (inventory == null) {
-            log.warn("库存不存在：{}", operateReqVO);
-            throw exception(INVENTORY_NOT_EXISTS);
+            log.info("未配置库存，跳过扣减：{}", operateReqVO);
+            return true;
         }
         
         // 检查库存是否充足
@@ -185,15 +183,13 @@ public class DishInventoryServiceImpl implements DishInventoryService {
     @Transactional(rollbackFor = Exception.class)
     @Retryable(value = Exception.class, maxAttempts = 3, backoff = @Backoff(delay = 100))
     public boolean increaseStock(@Valid DishInventoryOperateReqVO operateReqVO) {
-        // 获取库存记录
-        DishInventoryDO inventory = getDishInventoryByUniqueKey(
-                operateReqVO.getMerchantId(), operateReqVO.getDishId(), 
-                operateReqVO.getDeliveryPointId(), operateReqVO.getInventoryDate(), 
+        DishInventoryDO inventory = resolveInventory(
+                operateReqVO.getMerchantId(), operateReqVO.getDishId(),
+                operateReqVO.getDeliveryPointId(), operateReqVO.getInventoryDate(),
                 operateReqVO.getTimeSlot());
-        
         if (inventory == null) {
-            log.warn("库存不存在：{}", operateReqVO);
-            throw exception(INVENTORY_NOT_EXISTS);
+            log.info("未配置库存，跳过恢复：{}", operateReqVO);
+            return true;
         }
         
         // 乐观锁增加库存
@@ -228,14 +224,24 @@ public class DishInventoryServiceImpl implements DishInventoryService {
     @Override
     public boolean checkStockAvailable(Long merchantId, Long dishId, Long deliveryPointId,
                                      LocalDate inventoryDate, Integer timeSlot, Integer quantity) {
+        DishInventoryDO inventory = resolveInventory(merchantId, dishId, deliveryPointId, inventoryDate, timeSlot);
+        if (inventory == null) {
+            return true;
+        }
+        return inventory.getRemainingStock() >= quantity;
+    }
+
+    /**
+     * 优先取餐点库存，不存在时回退全局库存（deliveryPointId=null）
+     */
+    private DishInventoryDO resolveInventory(Long merchantId, Long dishId, Long deliveryPointId,
+                                             LocalDate inventoryDate, Integer timeSlot) {
         DishInventoryDO inventory = getDishInventoryByUniqueKey(
                 merchantId, dishId, deliveryPointId, inventoryDate, timeSlot);
-        
-        if (inventory == null) {
-            return false;
+        if (inventory != null || deliveryPointId == null) {
+            return inventory;
         }
-        
-        return inventory.getRemainingStock() >= quantity;
+        return getDishInventoryByUniqueKey(merchantId, dishId, null, inventoryDate, timeSlot);
     }
 
     @Override

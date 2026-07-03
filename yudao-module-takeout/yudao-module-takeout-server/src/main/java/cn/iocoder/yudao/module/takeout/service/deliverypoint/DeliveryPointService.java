@@ -83,4 +83,18 @@ public interface DeliveryPointService {
      */
     void validateDeliveryPointExists(Long id);
 
+    /**
+     * 校验取餐点可用于下单（存在、启用、归属商家）
+     *
+     * @param merchantId 商家 ID
+     * @param deliveryPointId 取餐点 ID
+     * @return 取餐点
+     */
+    DeliveryPointDO validateDeliveryPointForOrder(Long merchantId, Long deliveryPointId);
+
+    /**
+     * 校验取餐点当前是否在营业时段
+     */
+    void validateDeliveryPointOpen(DeliveryPointDO deliveryPoint);
+
 }

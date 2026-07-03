@@ -38,6 +38,9 @@ public class AppMemberUserInfoRespVO {
     @Schema(description = "是否成为推广员", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean brokerageEnabled;
 
+    @Schema(description = "会员岗位（0店主/1配送员/3顾客）", example = "3")
+    private Integer memberType;
+
     @Schema(description = "用户 App - 会员等级")
     @Data
     public static class Level {

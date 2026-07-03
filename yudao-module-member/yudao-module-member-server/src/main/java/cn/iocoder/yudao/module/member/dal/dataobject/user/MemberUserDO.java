@@ -67,6 +67,12 @@ public class MemberUserDO extends TenantBaseDO {
      */
     private Integer registerTerminal;
     /**
+     * 会员岗位（0店主/1配送员/3顾客）
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.member.enums.MemberTypeEnum}
+     */
+    private Integer memberType;
+    /**
      * 最后登录IP
      */
     private String loginIp;

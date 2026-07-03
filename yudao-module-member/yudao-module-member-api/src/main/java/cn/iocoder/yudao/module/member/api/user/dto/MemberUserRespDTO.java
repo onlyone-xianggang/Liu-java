@@ -35,4 +35,7 @@ public class MemberUserRespDTO {
     @Schema(description = "积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "886")
     private Integer point;
 
+    @Schema(description = "会员岗位（0店主/1配送员/3顾客）", example = "3")
+    private Integer memberType;
+
 }

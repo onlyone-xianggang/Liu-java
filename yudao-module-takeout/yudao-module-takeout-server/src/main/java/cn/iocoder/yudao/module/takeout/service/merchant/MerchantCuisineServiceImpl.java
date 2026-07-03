@@ -138,6 +138,11 @@ public class MerchantCuisineServiceImpl implements MerchantCuisineService {
     }
 
     @Override
+    public List<MerchantCuisineDO> getMerchantCuisineManageListByMerchantId(Long merchantId) {
+        return merchantCuisineMapper.selectManageListByMerchantId(merchantId);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void batchCreateMerchantCuisines(Long merchantId, List<Long> cuisineIds) {
         // 校验商家存在

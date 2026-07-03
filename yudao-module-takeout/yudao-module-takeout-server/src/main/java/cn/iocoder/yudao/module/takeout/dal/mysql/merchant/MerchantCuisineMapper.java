@@ -35,6 +35,13 @@ public interface MerchantCuisineMapper extends BaseMapperX<MerchantCuisineDO> {
                 .orderByAsc(MerchantCuisineDO::getSortOrder));
     }
 
+    default List<MerchantCuisineDO> selectManageListByMerchantId(Long merchantId) {
+        return selectList(new LambdaQueryWrapperX<MerchantCuisineDO>()
+                .eq(MerchantCuisineDO::getMerchantId, merchantId)
+                .orderByAsc(MerchantCuisineDO::getSortOrder)
+                .orderByDesc(MerchantCuisineDO::getId));
+    }
+
     default MerchantCuisineDO selectByMerchantIdAndCuisineId(Long merchantId, Long cuisineId) {
         return selectOne(new LambdaQueryWrapperX<MerchantCuisineDO>()
                 .eq(MerchantCuisineDO::getMerchantId, merchantId)

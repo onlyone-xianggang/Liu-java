@@ -99,8 +99,8 @@ public class AuthRequestFactory {
         // 获取 JustAuth 中已存在的
         AuthRequest authRequest = getDefaultRequest(source);
 
-        // 如果获取不到则尝试取自定义的
-        if (authRequest == null) {
+        // 如果获取不到则尝试取自定义的（extend 未配置时跳过，避免 NPE）
+        if (authRequest == null && properties.getExtend() != null) {
             authRequest = getExtendRequest(properties.getExtend().getEnumClass(), source);
         }
 

@@ -18,7 +18,7 @@ import java.util.Map;
  *
  * @author 芋道源码
  */
-@TableName("takeout_dish")
+@TableName(value = "takeout_dish", autoResultMap = true)
 @KeySequence("takeout_dish_seq")
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -45,14 +45,25 @@ public class DishDO extends BaseDO {
     private Long merchantCuisineId;
 
     /**
-     * 饮品分类ID（饮品专用）
+     * 商品类型（1菜品/2饮品）
      */
+    private Integer productType;
+
+    /**
+     * 饮品分类ID（遗留字段，V2.1 已废弃）
+     */
+    @Deprecated
     private Long beverageCategoryId;
 
     /**
      * 菜品名称
      */
     private String name;
+
+    /**
+     * 品牌名称（饮品）
+     */
+    private String brand;
 
     /**
      * 封面图URL数组（JSON格式）
@@ -97,17 +108,33 @@ public class DishDO extends BaseDO {
      */
     private Integer standardPortion;
 
-    // ========== 饮品价格体系（仅饮品使用，单位：分） ==========
-
     /**
-     * 饮品价格
+     * 饮品价格（遗留，请用 unitPrice）
      */
+    @Deprecated
     private Integer beveragePrice;
 
     /**
-     * 饮品规格
+     * 饮品规格（遗留，请用 specification）
      */
+    @Deprecated
     private String beverageSpecification;
+
+    /**
+     * 饮品单价（分）
+     */
+    private Integer unitPrice;
+
+    /**
+     * 当前规格
+     */
+    private String specification;
+
+    /**
+     * 可选规格 JSON
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<String> optionalSpecifications;
 
     // ========== 通用字段 ==========
 
@@ -117,10 +144,20 @@ public class DishDO extends BaseDO {
     private Integer discountPrice;
 
     /**
+     * 折扣率
+     */
+    private java.math.BigDecimal discountRate;
+
+    /**
      * 每百克热量值
      */
     @TableField("heat_per_100g")
     private Integer heatPer100g;
+
+    /**
+     * 荤素（0素/1荤）
+     */
+    private Integer isH;
 
     /**
      * 温馨提示
@@ -148,9 +185,25 @@ public class DishDO extends BaseDO {
     private Integer monthlySales;
 
     /**
-     * 菜品分类（1普通/2推荐/3精选）
+     * 展示分类（遗留，请用 isRecommend/isSelected）
      */
+    @Deprecated
     private Integer category;
+
+    /**
+     * 是否推荐
+     */
+    private Integer isRecommend;
+
+    /**
+     * 是否精选
+     */
+    private Integer isSelected;
+
+    /**
+     * 排序
+     */
+    private Integer sortOrder;
 
     /**
      * 状态（0草稿/1上架/2下架）

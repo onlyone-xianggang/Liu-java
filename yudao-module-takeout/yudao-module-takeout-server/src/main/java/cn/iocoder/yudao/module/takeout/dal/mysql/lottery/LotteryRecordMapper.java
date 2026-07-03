@@ -60,4 +60,11 @@ public interface LotteryRecordMapper extends BaseMapperX<LotteryRecordDO> {
                 .between(LotteryRecordDO::getCreateTime, startOfDay, endOfDay));
     }
 
+    default List<LotteryRecordDO> selectRecentWinners(int limit) {
+        return selectList(new LambdaQueryWrapperX<LotteryRecordDO>()
+                .eq(LotteryRecordDO::getIsWinning, 1)
+                .orderByDesc(LotteryRecordDO::getCreateTime)
+                .last("LIMIT " + limit));
+    }
+
 }

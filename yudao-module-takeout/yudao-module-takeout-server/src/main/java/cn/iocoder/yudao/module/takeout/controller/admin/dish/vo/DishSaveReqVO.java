@@ -5,7 +5,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import java.math.BigDecimal;
+import java.util.List;
 
 @Schema(description = "管理后台 - 外卖菜品新增/修改 Request VO")
 @Data
@@ -30,7 +30,7 @@ public class DishSaveReqVO {
 
     @Schema(description = "封面图URL数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "[\"url1\", \"url2\"]")
     @NotEmpty(message = "封面图不能为空")
-    private String coverImages;
+    private List<String> coverImages;
 
     @Schema(description = "菜品描述", example = "经典川菜，香辣可口")
     private String description;

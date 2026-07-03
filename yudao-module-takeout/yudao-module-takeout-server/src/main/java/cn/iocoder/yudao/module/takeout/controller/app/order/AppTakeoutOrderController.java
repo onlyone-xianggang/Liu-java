@@ -5,15 +5,20 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.controller.app.order.vo.*;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderItemDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
 import cn.iocoder.yudao.module.takeout.service.order.OrderService;
 import cn.iocoder.yudao.module.takeout.service.order.OrderLikeService;
 import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderLikeDO;
+import cn.iocoder.yudao.module.pay.api.notify.dto.PayOrderNotifyReqDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.PermitAll;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +28,7 @@ import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
@@ -52,51 +58,50 @@ public class AppTakeoutOrderController {
     @PostMapping("/settlement")
     @Operation(summary = "获得订单结算信息")
     public CommonResult<AppOrderSettlementRespVO> settlementOrder(@Valid @RequestBody AppOrderSettlementReqVO settlementReqVO) {
-        Long userId = getLoginUserId();
-        
-        // TODO: 实现订单结算逻辑
-        // 1. 计算商品总价
-        // 2. 计算优惠金额
-        // 3. 计算配送费
-        // 4. 检查库存
-        // 5. 返回结算信息
-        
-        AppOrderSettlementRespVO respVO = new AppOrderSettlementRespVO();
-        
-        // 这里是示例逻辑，实际应该调用价格计算服务
-        int totalPrice = settlementReqVO.getItems().stream()
-                .mapToInt(item -> item.getPrice() * item.getCount())
-                .sum();
-        
-        respVO.setTotalPrice(totalPrice);
-        respVO.setDiscountPrice(0);
-        respVO.setDeliveryPrice(0);
-        respVO.setPayPrice(totalPrice);
-        
-        return success(respVO);
+        return success(orderService.settlementAppOrder(getLoginUserId(), settlementReqVO));
     }
 
     @PostMapping("/create")
     @Operation(summary = "创建订单")
     public CommonResult<AppOrderCreateRespVO> createOrder(@Valid @RequestBody AppOrderCreateReqVO createReqVO) {
         Long userId = getLoginUserId();
-        
-        // TODO: 实现订单创建逻辑
-        // 1. 验证用户登录状态
-        // 2. 验证商家营业状态
-        // 3. 验证菜品状态和库存
-        // 4. 验证取餐点
-        // 5. 扣减库存
-        // 6. 创建订单
-        // 7. 创建支付订单
-        
-        // 这里是示例代码，实际应该调用 OrderService 的创建方法
+        Long orderId = orderService.createAppOrder(userId, createReqVO);
+        OrderDO order = orderService.getOrder(orderId);
         AppOrderCreateRespVO respVO = new AppOrderCreateRespVO();
-        respVO.setId(System.currentTimeMillis()); // 示例ID
-        respVO.setOrderNo("TO" + System.currentTimeMillis());
-        respVO.setPayOrderId(System.currentTimeMillis() + 1000); // 示例支付订单ID
-        
+        respVO.setId(order.getId());
+        respVO.setOrderNo(order.getOrderNo());
+        respVO.setPayOrderId(order.getPayOrderId());
         return success(respVO);
+    }
+
+    @PutMapping("/repay")
+    @Operation(summary = "待支付订单重新发起支付")
+    @Parameter(name = "id", description = "订单编号", required = true, example = "1024")
+    public CommonResult<AppOrderCreateRespVO> repayOrder(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        Long payOrderId = orderService.repayOrder(userId, id);
+        OrderDO order = orderService.getOrder(id);
+        AppOrderCreateRespVO respVO = new AppOrderCreateRespVO();
+        respVO.setId(order.getId());
+        respVO.setOrderNo(order.getOrderNo());
+        respVO.setPayOrderId(payOrderId);
+        return success(respVO);
+    }
+
+    @PostMapping("/update-paid")
+    @Operation(summary = "更新订单为已支付")
+    @PermitAll
+    public CommonResult<Boolean> updateOrderPaid(@RequestBody PayOrderNotifyReqDTO notifyReqDTO) {
+        orderService.updateOrderPaid(Long.valueOf(notifyReqDTO.getMerchantOrderId()), notifyReqDTO.getPayOrderId());
+        return success(true);
+    }
+
+    @PutMapping("/sync-pay-status")
+    @Operation(summary = "同步订单支付状态（支付回调补偿）")
+    @Parameter(name = "id", description = "订单编号", required = true, example = "1024")
+    public CommonResult<Boolean> syncPayStatus(@RequestParam("id") Long id) {
+        orderService.syncOrderPayStatus(getLoginUserId(), id);
+        return success(true);
     }
 
     @GetMapping("/get-detail")
@@ -111,18 +116,40 @@ public class AppTakeoutOrderController {
         }
 
         AppOrderDetailRespVO respVO = BeanUtils.toBean(order, AppOrderDetailRespVO.class);
-        
-        // 获取商家信息
+        respVO.setStatusName(getStatusName(order.getStatus()));
+        respVO.setMealTypeName(order.getMealType() != null && order.getMealType() == 2 ? "晚餐" : "午餐");
+        respVO.setPickupAddress(order.getPickupAddress());
+
         if (order.getMerchantId() != null) {
-            merchantService.getMerchant(order.getMerchantId());
-            // 设置商家名称等信息
+            MerchantDO merchant = merchantService.getMerchant(order.getMerchantId());
+            if (merchant != null) {
+                respVO.setMerchantName(merchant.getName());
+                respVO.setMerchantPhone(merchant.getContactPhone());
+            }
         }
-        
-        // 获取取餐点信息
+
         if (order.getDeliveryPointId() != null) {
-            deliveryPointService.getDeliveryPoint(order.getDeliveryPointId());
-            // 设置取餐点信息
+            DeliveryPointDO point = deliveryPointService.getDeliveryPoint(order.getDeliveryPointId());
+            if (point != null) {
+                respVO.setDeliveryPointName(point.getPointName());
+                respVO.setDeliveryPointAddress(point.getAddressDetail());
+                respVO.setDeliveryPointPhone(point.getContactPhone());
+            }
         }
+
+        List<OrderItemDO> orderItems = orderService.getOrderItemList(order.getId());
+        respVO.setItems(orderItems.stream().map(item -> {
+            AppOrderDetailRespVO.OrderItemDetail detail = new AppOrderDetailRespVO.OrderItemDetail();
+            detail.setOrderItemId(item.getId());
+            detail.setDishId(item.getDishId());
+            detail.setDishName(item.getDishName());
+            detail.setCoverImage(item.getDishImg());
+            detail.setCount(item.getQuantity());
+            detail.setPrice(item.getPrice());
+            detail.setSubtotal(item.getSubtotal());
+            detail.setSpecType(item.getSpecification());
+            return detail;
+        }).collect(Collectors.toList()));
         
         return success(respVO);
     }
@@ -133,17 +160,41 @@ public class AppTakeoutOrderController {
         Long userId = getLoginUserId();
         
         // 构建查询条件，加上用户ID过滤
-        cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderPageReqVO adminPageReqVO = 
+        cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderPageReqVO adminPageReqVO =
                 BeanUtils.toBean(pageReqVO, cn.iocoder.yudao.module.takeout.controller.admin.order.vo.OrderPageReqVO.class);
-        // adminPageReqVO.setUserId(userId); // 需要在 OrderPageReqVO 中添加 userId 字段
-        
+        adminPageReqVO.setUserId(userId);
+
         PageResult<OrderDO> pageResult = orderService.getOrderPage(adminPageReqVO);
-        
-        // 过滤当前用户的订单
-        List<AppOrderPageRespVO> list = pageResult.getList().stream()
-                .filter(order -> order.getUserId().equals(userId))
-                .map(order -> BeanUtils.toBean(order, AppOrderPageRespVO.class))
-                .toList();
+
+        List<AppOrderPageRespVO> list = pageResult.getList().stream().map(order -> {
+            AppOrderPageRespVO vo = BeanUtils.toBean(order, AppOrderPageRespVO.class);
+            vo.setPayPrice(order.getTotalAmount());
+            vo.setOriginalAmount(order.getOriginalAmount());
+            vo.setDiscountAmount(order.getDiscountAmount());
+            vo.setUsedPoints(order.getUsedPoints());
+            vo.setPickupAddress(order.getPickupAddress());
+            vo.setPickupCode(order.getPickupCode());
+            if (order.getDeliveryPointId() != null) {
+                DeliveryPointDO point = deliveryPointService.getDeliveryPoint(order.getDeliveryPointId());
+                if (point != null) {
+                    vo.setDeliveryPointName(point.getPointName());
+                }
+            }
+            vo.setStatusName(getStatusName(order.getStatus()));
+            List<OrderItemDO> items = orderService.getOrderItemList(order.getId());
+            vo.setProductCount(items.stream().mapToInt(OrderItemDO::getQuantity).sum());
+            vo.setItems(items.stream().limit(3).map(item -> {
+                AppOrderPageRespVO.OrderItemInfo info = new AppOrderPageRespVO.OrderItemInfo();
+                info.setOrderItemId(item.getId());
+                info.setDishId(item.getDishId());
+                info.setDishName(item.getDishName());
+                info.setCoverImage(item.getDishImg());
+                info.setCount(item.getQuantity());
+                info.setPrice(item.getPrice());
+                return info;
+            }).collect(Collectors.toList()));
+            return vo;
+        }).toList();
         
         return success(new PageResult<>(list, pageResult.getTotal()));
     }
@@ -156,17 +207,7 @@ public class AppTakeoutOrderController {
         // TODO: 实现订单数量统计
         // 统计各个状态的订单数量
         
-        Map<String, Long> countMap = Map.of(
-            "all", 0L,
-            "unpaid", 0L,
-            "paid", 0L,
-            "preparing", 0L,
-            "ready", 0L,
-            "completed", 0L,
-            "cancelled", 0L
-        );
-        
-        return success(countMap);
+        return success(orderService.getOrderCountMapByUserId(userId));
     }
 
     @PutMapping("/cancel")
@@ -185,11 +226,7 @@ public class AppTakeoutOrderController {
             return success(false);
         }
         
-        // TODO: 实现订单取消逻辑
-        // 1. 更新订单状态
-        // 2. 释放库存
-        // 3. 处理退款（如果已支付）
-        
+        orderService.cancelOrder(id, "用户主动取消");
         return success(true);
     }
 
@@ -204,14 +241,12 @@ public class AppTakeoutOrderController {
             return success(false);
         }
         
-        // 只有待取餐状态的订单可以确认收货
+        // 只有已送达状态的订单可以确认取餐
         if (order.getStatus() != 3) {
             return success(false);
         }
         
-        // TODO: 实现确认收货逻辑
-        // orderService.confirmReceipt(id);
-        
+        orderService.confirmCompleted(id);
         return success(true);
     }
 
@@ -294,6 +329,21 @@ public class AppTakeoutOrderController {
         );
         
         return success(result);
+    }
+
+    private static String getStatusName(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case 0 -> "待支付";
+            case 1 -> "待出餐";
+            case 2 -> "配送中";
+            case 3 -> "已送达";
+            case 4 -> "已完成";
+            case 5 -> "已取消";
+            default -> "未知";
+        };
     }
 
 }

@@ -140,5 +140,23 @@ yudao:
     enable: true
     ignore-urls:
     ignore-tables:
+  takeout:
+    order:
+      pay-app-key: takeout
+      pay-expire-time: 30m
+      point-give-per-yuan: 1
+      delivery-point-default-radius-km: 5
+      lunch-pickup-end-time: "12:30"
+      dinner-pickup-end-time: "18:20"
+      pickup-grace-after-end: 0m
+      pickup-remind-before-end: 30m
+      auto-confirm-hours-after-delivered: 3h
+      notify-enabled: true
+      notify-template-order-ready: takeout_order_ready
+      notify-template-pickup-remind: takeout_order_pickup_remind
+      wxa-subscribe-enabled: false
+      wxa-subscribe-template-title-order-ready: 外卖取餐提醒
+      wxa-subscribe-template-title-pickup-remind: 取餐截止提醒
+      wxa-subscribe-page: pages/takeout/order/detail/index
 
 debug: false

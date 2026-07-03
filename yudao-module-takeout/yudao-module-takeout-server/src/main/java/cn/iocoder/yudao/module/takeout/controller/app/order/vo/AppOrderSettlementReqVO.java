@@ -36,6 +36,9 @@ public class AppOrderSettlementReqVO {
     @Schema(description = "优惠券ID", example = "1024")
     private Long couponId;
 
+    @Schema(description = "使用积分数", example = "100")
+    private Integer usePoints;
+
     @Schema(description = "备注", example = "微辣，不要香菜")
     private String notes;
 

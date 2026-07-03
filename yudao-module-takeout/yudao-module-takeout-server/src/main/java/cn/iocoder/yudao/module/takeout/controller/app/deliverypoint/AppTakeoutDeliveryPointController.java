@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.takeout.controller.app.deliverypoint.vo.AppDelive
 import cn.iocoder.yudao.module.takeout.controller.app.deliverypoint.vo.AppDeliveryPointRespVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
+import cn.iocoder.yudao.module.takeout.framework.order.config.TakeoutOrderProperties;
+import cn.iocoder.yudao.module.takeout.util.DeliveryPointOpenHoursUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -17,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -28,10 +31,14 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @RequestMapping("/takeout/delivery-point")
 @Validated
 @Slf4j
+@PermitAll
 public class AppTakeoutDeliveryPointController {
 
     @Resource
     private DeliveryPointService deliveryPointService;
+
+    @Resource
+    private TakeoutOrderProperties takeoutOrderProperties;
 
     @GetMapping("/list")
     @Operation(summary = "获得取餐点列表")
@@ -55,6 +62,8 @@ public class AppTakeoutDeliveryPointController {
         
         // 如果提供了用户位置，计算距离并排序
         if (listReqVO.getLatitude() != null && listReqVO.getLongitude() != null) {
+            double radius = listReqVO.getRadius() != null ? listReqVO.getRadius()
+                    : takeoutOrderProperties.getDeliveryPointDefaultRadiusKm();
             result.forEach(point -> {
                 if (point.getLatitude() != null && point.getLongitude() != null) {
                     double distance = calculateDistance(
@@ -63,7 +72,11 @@ public class AppTakeoutDeliveryPointController {
                     point.setDistance(distance);
                 }
             });
-            
+
+            result = result.stream()
+                    .filter(point -> point.getDistance() == null || point.getDistance() <= radius)
+                    .collect(Collectors.toCollection(java.util.ArrayList::new));
+
             // 按距离排序
             result.sort((p1, p2) -> {
                 if (p1.getDistance() == null && p2.getDistance() == null) return 0;
@@ -166,10 +179,7 @@ public class AppTakeoutDeliveryPointController {
      * 检查取餐点是否营业
      */
     private Boolean checkIfOpen(String openHours) {
-        // TODO: 根据营业时间判断当前是否营业
-        // 这里需要解析 openHours 格式，比如 "11:40~12:30,17:50~18:20"
-        // 然后判断当前时间是否在营业时间内
-        return true; // 简化处理，默认营业
+        return DeliveryPointOpenHoursUtils.isOpenNow(openHours);
     }
 
     /**

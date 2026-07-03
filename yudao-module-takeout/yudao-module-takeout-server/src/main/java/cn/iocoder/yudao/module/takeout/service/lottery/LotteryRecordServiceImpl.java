@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryRecordDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.UserLotteryCountDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.LotteryRecordMapper;
 import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.UserLotteryCountMapper;
+import cn.iocoder.yudao.module.takeout.service.points.TakeoutPointsService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,12 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     
     @Resource
     private LotteryActivityService lotteryActivityService;
+
+    @Resource
+    private TakeoutPointsService takeoutPointsService;
+
+    @Resource
+    private cn.iocoder.yudao.module.takeout.service.coupon.TakeoutCouponService takeoutCouponService;
 
     @Override
     public LotteryRecordDO getLotteryRecord(Long id) {
@@ -135,7 +142,18 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
                 .build();
         lotteryRecordMapper.updateById(updateObj);
 
-        // TODO: 这里可以加入实际的奖品发放逻辑，比如发放优惠券、积分等
+        if ("POINTS".equalsIgnoreCase(record.getPrizeType()) && record.getPrizeValue() != null && record.getPrizeValue() > 0) {
+            takeoutPointsService.addPoints(userId, record.getPrizeValue(), "抽奖获得积分", null,
+                    String.valueOf(recordId));
+        } else if ("COUPON".equalsIgnoreCase(record.getPrizeType())) {
+            Long templateId = resolveCouponTemplateId(record);
+            if (templateId != null) {
+                takeoutCouponService.receiveCoupon(userId, templateId);
+            } else {
+                log.warn("[claimPrize] COUPON 奖品缺少模板 ID，记录ID：{}", recordId);
+            }
+        }
+
         log.info("[claimPrize] 用户 {} 领取奖品，记录ID：{}", userId, recordId);
     }
 
@@ -278,7 +296,21 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         detailMap.put("prizeValue", prize.getPrizeValue());
         detailMap.put("description", prize.getDescription());
         detailMap.put("prizeIcon", prize.getPrizeIcon());
+        if (prize.getCouponTemplateId() != null) {
+            detailMap.put("couponTemplateId", prize.getCouponTemplateId());
+        }
         return detailMap;
+    }
+
+    private Long resolveCouponTemplateId(LotteryRecordDO record) {
+        Map<String, Object> detail = record.getPrizeDetail();
+        if (detail != null && detail.get("couponTemplateId") != null) {
+            return Long.valueOf(String.valueOf(detail.get("couponTemplateId")));
+        }
+        if (record.getPrizeValue() != null && record.getPrizeValue() > 0 && record.getPrizeValue() <= 100) {
+            return record.getPrizeValue().longValue();
+        }
+        return null;
     }
 
     /**
