@@ -1,26 +1,46 @@
 package cn.iocoder.yudao.module.takeout.controller.app.shopkeeper;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.takeout.controller.app.shopkeeper.vo.*;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient.IngredientDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.cuisine.CuisineCategoryDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
-import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
-import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
-import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
-import cn.iocoder.yudao.module.takeout.service.dish.DishService;
-import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
-import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
-import cn.iocoder.yudao.module.takeout.service.cuisine.CuisineCategoryService;
-import cn.iocoder.yudao.module.takeout.service.config.TakeoutConfigService;
+import cn.iocoder.yudao.module.takeout.controller.admin.config.vo.HomepageConfigPageReqVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.config.vo.HomepageConfigRespVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.config.vo.HomepageConfigSaveReqVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.config.vo.TakeoutConfigSaveReqVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.coupon.vo.CouponTemplatePageReqVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.coupon.vo.CouponTemplateRespVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.coupon.vo.CouponTemplateSaveReqVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryActivityRespVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryActivitySaveReqVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.weekmenu.vo.WeekMenuRespVO;
+import cn.iocoder.yudao.module.takeout.controller.admin.weekmenu.vo.WeekMenuSaveReqVO;
 import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppCarouselRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.shopkeeper.vo.*;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.config.HomepageConfigDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.coupon.CouponTemplateDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.cuisine.CuisineCategoryDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient.IngredientDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryActivityDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.weekmenu.WeekMenuDO;
+import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
+import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
+import cn.iocoder.yudao.module.takeout.service.config.TakeoutConfigService;
+import cn.iocoder.yudao.module.takeout.service.coupon.CouponTemplateService;
+import cn.iocoder.yudao.module.takeout.service.cuisine.CuisineCategoryService;
+import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
+import cn.iocoder.yudao.module.takeout.service.dish.DishService;
+import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
+import cn.iocoder.yudao.module.takeout.service.lottery.LotteryActivityService;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
+import cn.iocoder.yudao.module.takeout.service.weekmenu.WeekMenuService;
 import cn.iocoder.yudao.module.takeout.util.TakeoutCarouselConfigUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -77,6 +97,18 @@ public class AppTakeoutShopkeeperController {
 
     @Resource
     private TakeoutConfigService takeoutConfigService;
+
+    @Resource
+    private HomepageConfigService homepageConfigService;
+
+    @Resource
+    private WeekMenuService weekMenuService;
+
+    @Resource
+    private LotteryActivityService lotteryActivityService;
+
+    @Resource
+    private CouponTemplateService couponTemplateService;
 
     // ==================== 店主注册与信息管理 ====================
 
@@ -517,6 +549,269 @@ public class AppTakeoutShopkeeperController {
         }
         
         merchantDisplayImageService.deleteDisplayImage(id);
+        return success(true);
+    }
+
+    // ==================== 首页精选（菜系/推荐） ====================
+
+    @GetMapping("/homepage-config/list")
+    @Operation(summary = "获取首页精选配置列表")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    @Parameter(name = "configType", description = "配置类型（2精选菜系/3推荐商品，空=全部）")
+    public CommonResult<List<HomepageConfigRespVO>> getHomepageConfigList(
+            @RequestParam("merchantId") Long merchantId,
+            @RequestParam(value = "configType", required = false) Integer configType) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+
+        HomepageConfigPageReqVO pageReqVO = new HomepageConfigPageReqVO();
+        pageReqVO.setMerchantId(merchantId);
+        pageReqVO.setConfigType(configType);
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
+        PageResult<HomepageConfigDO> pageResult = homepageConfigService.getHomepageConfigPage(pageReqVO);
+        return success(BeanUtils.toBean(pageResult.getList(), HomepageConfigRespVO.class));
+    }
+
+    @PostMapping("/homepage-config/create")
+    @Operation(summary = "新增首页精选配置")
+    public CommonResult<Long> createHomepageConfig(@Valid @RequestBody HomepageConfigSaveReqVO createReqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(createReqVO.getMerchantId(), userId);
+        // 店主只维护精选菜系/推荐商品（轮播走 carousel 接口）
+        if (createReqVO.getConfigType() == null || createReqVO.getConfigType() < 2 || createReqVO.getConfigType() > 3) {
+            throw new IllegalArgumentException("店主仅可配置精选菜系(2)或推荐商品(3)");
+        }
+        return success(homepageConfigService.createHomepageConfig(createReqVO));
+    }
+
+    @PutMapping("/homepage-config/update")
+    @Operation(summary = "更新首页精选配置")
+    public CommonResult<Boolean> updateHomepageConfig(@Valid @RequestBody HomepageConfigSaveReqVO updateReqVO) {
+        Long userId = getLoginUserId();
+        HomepageConfigDO config = homepageConfigService.getHomepageConfig(updateReqVO.getId());
+        if (config != null) {
+            validateShopOwnership(config.getMerchantId(), userId);
+        }
+        if (updateReqVO.getConfigType() == null || updateReqVO.getConfigType() < 2 || updateReqVO.getConfigType() > 3) {
+            throw new IllegalArgumentException("店主仅可配置精选菜系(2)或推荐商品(3)");
+        }
+        homepageConfigService.updateHomepageConfig(updateReqVO);
+        return success(true);
+    }
+
+    @DeleteMapping("/homepage-config/delete")
+    @Operation(summary = "删除首页精选配置")
+    @Parameter(name = "id", description = "配置ID", required = true)
+    public CommonResult<Boolean> deleteHomepageConfig(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        HomepageConfigDO config = homepageConfigService.getHomepageConfig(id);
+        if (config != null) {
+            validateShopOwnership(config.getMerchantId(), userId);
+        }
+        homepageConfigService.deleteHomepageConfig(id);
+        return success(true);
+    }
+
+    @PutMapping("/homepage-config/update-status")
+    @Operation(summary = "更新首页精选配置状态")
+    public CommonResult<Boolean> updateHomepageConfigStatus(@RequestParam("id") Long id,
+                                                            @RequestParam("status") Integer status) {
+        Long userId = getLoginUserId();
+        HomepageConfigDO config = homepageConfigService.getHomepageConfig(id);
+        if (config != null) {
+            validateShopOwnership(config.getMerchantId(), userId);
+        }
+        homepageConfigService.updateConfigStatus(id, status);
+        return success(true);
+    }
+
+    // ==================== 周菜谱 ====================
+
+    @GetMapping("/week-menu/list")
+    @Operation(summary = "获取周菜谱列表")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<List<WeekMenuRespVO>> getWeekMenuList(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+        return success(weekMenuService.getWeekMenuRespListByMerchantId(merchantId));
+    }
+
+    @PutMapping("/week-menu/save")
+    @Operation(summary = "保存周菜谱（按星期 upsert）")
+    public CommonResult<Long> saveWeekMenu(@Valid @RequestBody WeekMenuSaveReqVO saveReqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(saveReqVO.getMerchantId(), userId);
+        if (saveReqVO.getStatus() == null) {
+            saveReqVO.setStatus(1);
+        }
+        return success(weekMenuService.saveWeekMenu(saveReqVO));
+    }
+
+    @DeleteMapping("/week-menu/delete")
+    @Operation(summary = "删除周菜谱")
+    @Parameter(name = "id", description = "周菜谱ID", required = true)
+    public CommonResult<Boolean> deleteWeekMenu(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        WeekMenuDO weekMenu = weekMenuService.getWeekMenu(id);
+        if (weekMenu != null) {
+            validateShopOwnership(weekMenu.getMerchantId(), userId);
+        }
+        weekMenuService.deleteWeekMenu(id);
+        return success(true);
+    }
+
+    @PutMapping("/week-menu/update-status")
+    @Operation(summary = "更新周菜谱状态")
+    public CommonResult<Boolean> updateWeekMenuStatus(@RequestParam("id") Long id,
+                                                      @RequestParam("status") Integer status) {
+        Long userId = getLoginUserId();
+        WeekMenuDO weekMenu = weekMenuService.getWeekMenu(id);
+        if (weekMenu != null) {
+            validateShopOwnership(weekMenu.getMerchantId(), userId);
+        }
+        weekMenuService.updateWeekMenuStatus(id, status);
+        return success(true);
+    }
+
+    // ==================== 抽奖活动 ====================
+
+    @GetMapping("/lottery/list")
+    @Operation(summary = "获取店铺抽奖活动列表")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<List<LotteryActivityRespVO>> getLotteryList(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+        List<LotteryActivityDO> list = lotteryActivityService.getActivitiesByMerchantId(merchantId);
+        return success(BeanUtils.toBean(list, LotteryActivityRespVO.class));
+    }
+
+    @GetMapping("/lottery/get")
+    @Operation(summary = "获取抽奖活动详情")
+    @Parameter(name = "id", description = "活动ID", required = true)
+    public CommonResult<LotteryActivityRespVO> getLottery(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(id);
+        if (activity == null || activity.getMerchantId() == null) {
+            throw new IllegalArgumentException("活动不存在或无权管理");
+        }
+        validateShopOwnership(activity.getMerchantId(), userId);
+        return success(BeanUtils.toBean(activity, LotteryActivityRespVO.class));
+    }
+
+    @PostMapping("/lottery/create")
+    @Operation(summary = "创建抽奖活动")
+    public CommonResult<Long> createLottery(@Valid @RequestBody LotteryActivitySaveReqVO createReqVO) {
+        Long userId = getLoginUserId();
+        if (createReqVO.getMerchantId() == null) {
+            throw new IllegalArgumentException("商家ID不能为空");
+        }
+        validateShopOwnership(createReqVO.getMerchantId(), userId);
+        return success(lotteryActivityService.createLotteryActivity(createReqVO));
+    }
+
+    @PutMapping("/lottery/update")
+    @Operation(summary = "更新抽奖活动")
+    public CommonResult<Boolean> updateLottery(@Valid @RequestBody LotteryActivitySaveReqVO updateReqVO) {
+        Long userId = getLoginUserId();
+        LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(updateReqVO.getId());
+        if (activity == null || activity.getMerchantId() == null) {
+            throw new IllegalArgumentException("活动不存在或无权管理");
+        }
+        validateShopOwnership(activity.getMerchantId(), userId);
+        updateReqVO.setMerchantId(activity.getMerchantId());
+        lotteryActivityService.updateLotteryActivity(updateReqVO);
+        return success(true);
+    }
+
+    @DeleteMapping("/lottery/delete")
+    @Operation(summary = "删除抽奖活动")
+    @Parameter(name = "id", description = "活动ID", required = true)
+    public CommonResult<Boolean> deleteLottery(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(id);
+        if (activity == null || activity.getMerchantId() == null) {
+            throw new IllegalArgumentException("活动不存在或无权管理");
+        }
+        validateShopOwnership(activity.getMerchantId(), userId);
+        lotteryActivityService.deleteLotteryActivity(id);
+        return success(true);
+    }
+
+    // ==================== 优惠券模板 ====================
+
+    @GetMapping("/coupon-template/list")
+    @Operation(summary = "获取优惠券模板列表")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<List<CouponTemplateRespVO>> getCouponTemplateList(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+
+        CouponTemplatePageReqVO pageReqVO = new CouponTemplatePageReqVO();
+        pageReqVO.setMerchantId(merchantId);
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
+        List<CouponTemplateDO> list = couponTemplateService.getCouponTemplatePage(pageReqVO).getList();
+        return success(BeanUtils.toBean(list, CouponTemplateRespVO.class));
+    }
+
+    @GetMapping("/coupon-template/get")
+    @Operation(summary = "获取优惠券模板详情")
+    @Parameter(name = "id", description = "模板ID", required = true)
+    public CommonResult<CouponTemplateRespVO> getCouponTemplate(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        CouponTemplateDO template = couponTemplateService.getCouponTemplate(id);
+        if (template != null) {
+            validateShopOwnership(template.getMerchantId(), userId);
+        }
+        return success(BeanUtils.toBean(template, CouponTemplateRespVO.class));
+    }
+
+    @PostMapping("/coupon-template/create")
+    @Operation(summary = "创建优惠券模板")
+    public CommonResult<Long> createCouponTemplate(@Valid @RequestBody CouponTemplateSaveReqVO createReqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(createReqVO.getMerchantId(), userId);
+        if (createReqVO.getStatus() == null) {
+            createReqVO.setStatus(1);
+        }
+        return success(couponTemplateService.createCouponTemplate(createReqVO));
+    }
+
+    @PutMapping("/coupon-template/update")
+    @Operation(summary = "更新优惠券模板")
+    public CommonResult<Boolean> updateCouponTemplate(@Valid @RequestBody CouponTemplateSaveReqVO updateReqVO) {
+        Long userId = getLoginUserId();
+        CouponTemplateDO template = couponTemplateService.getCouponTemplate(updateReqVO.getId());
+        if (template != null) {
+            validateShopOwnership(template.getMerchantId(), userId);
+            updateReqVO.setMerchantId(template.getMerchantId());
+        }
+        couponTemplateService.updateCouponTemplate(updateReqVO);
+        return success(true);
+    }
+
+    @DeleteMapping("/coupon-template/delete")
+    @Operation(summary = "删除优惠券模板")
+    @Parameter(name = "id", description = "模板ID", required = true)
+    public CommonResult<Boolean> deleteCouponTemplate(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        CouponTemplateDO template = couponTemplateService.getCouponTemplate(id);
+        if (template != null) {
+            validateShopOwnership(template.getMerchantId(), userId);
+        }
+        couponTemplateService.deleteCouponTemplate(id);
+        return success(true);
+    }
+
+    @PutMapping("/coupon-template/update-status")
+    @Operation(summary = "更新优惠券模板状态")
+    public CommonResult<Boolean> updateCouponTemplateStatus(@RequestParam("id") Long id,
+                                                            @RequestParam("status") Integer status) {
+        Long userId = getLoginUserId();
+        CouponTemplateDO template = couponTemplateService.getCouponTemplate(id);
+        if (template != null) {
+            validateShopOwnership(template.getMerchantId(), userId);
+        }
+        couponTemplateService.updateCouponTemplateStatus(id, status);
         return success(true);
     }
 

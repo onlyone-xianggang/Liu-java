@@ -194,18 +194,15 @@ public class AppTakeoutHomeController {
     }
 
     /**
-     * 获取精选菜系（内部方法）
+     * 获取精选菜系（内部方法）— 优先读本店 homepage_config type=2
      */
     private List<AppSelectedCuisineRespVO> getSelectedCuisinesInternal() {
         try {
-            List<HomepageConfigDO> configList = homepageConfigService.getHomepageConfigListByType("CUISINE");
+            List<HomepageConfigDO> configList =
+                    homepageConfigService.getHomepageConfigListByMerchantAndType(DEFAULT_MERCHANT_ID, 2);
             if (configList != null && !configList.isEmpty()) {
                 List<AppSelectedCuisineRespVO> cuisineList = configList.stream()
-                        .filter(config -> config.getStatus() == 1)
-                        .sorted((a, b) -> Integer.compare(
-                                a.getSortOrder() != null ? a.getSortOrder() : 0,
-                                b.getSortOrder() != null ? b.getSortOrder() : 0))
-                        .map(config -> parseSelectedCuisineFromConfig(config))
+                        .map(this::parseSelectedCuisineFromConfig)
                         .filter(vo -> vo != null && vo.getName() != null && !vo.getName().isEmpty())
                         .collect(Collectors.toList());
                 if (!cuisineList.isEmpty()) {
@@ -265,10 +262,22 @@ public class AppTakeoutHomeController {
     }
 
     /**
-     * 获取今日推荐
+     * 获取今日推荐 — 优先读本店 homepage_config type=3，否则推荐菜
      */
     private List<AppRecommendationRespVO> getTodayRecommendations() {
         try {
+            List<HomepageConfigDO> productConfigs =
+                    homepageConfigService.getHomepageConfigListByMerchantAndType(DEFAULT_MERCHANT_ID, 3);
+            if (productConfigs != null && !productConfigs.isEmpty()) {
+                List<AppRecommendationRespVO> fromConfig = productConfigs.stream()
+                        .map(this::parseRecommendationFromConfig)
+                        .filter(vo -> vo != null && vo.getName() != null)
+                        .collect(Collectors.toList());
+                if (!fromConfig.isEmpty()) {
+                    return fromConfig;
+                }
+            }
+
             List<DishDO> dishList = dishService.getRecommendedDishes(3);
             Map<Long, String> cuisineNameMap = merchantCuisineService
                     .getMerchantCuisineListByMerchantId(DEFAULT_MERCHANT_ID)
@@ -285,13 +294,11 @@ public class AppTakeoutHomeController {
                             recommendationVO.setCuisineName(cuisineNameMap.get(merchantCuisineId));
                         }
                         recommendationVO.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
-                        // 设置菜品图片（取第一张图片，如果没有则使用默认图片）
                         if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
                             recommendationVO.setImg(dish.getCoverImages().get(0));
                         } else {
                             recommendationVO.setImg(getDefaultDishImage());
                         }
-                        // 使用标准价格，如果没有则使用饮品价格，转换为BigDecimal（单位：分转元）
                         BigDecimal price = null;
                         if (dish.getStandardPrice() != null) {
                             price = new BigDecimal(dish.getStandardPrice()).divide(new BigDecimal(100));
@@ -306,9 +313,55 @@ public class AppTakeoutHomeController {
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("获取今日推荐失败", e);
-            // 返回默认今日推荐
             return getDefaultTodayRecommendations();
         }
+    }
+
+    private AppRecommendationRespVO parseRecommendationFromConfig(HomepageConfigDO config) {
+        Map<String, Object> configData = config.getConfigData();
+        if (configData == null || configData.isEmpty()) {
+            return null;
+        }
+        AppRecommendationRespVO vo = new AppRecommendationRespVO();
+        Object dishIdObj = configData.get("dishId");
+        if (dishIdObj != null) {
+            Long dishId = Long.valueOf(dishIdObj.toString());
+            vo.setId(dishId);
+            DishDO dish = dishService.getDish(dishId);
+            if (dish != null) {
+                vo.setName(dish.getName());
+                vo.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
+                if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
+                    vo.setImg(dish.getCoverImages().get(0));
+                }
+                if (dish.getStandardPrice() != null) {
+                    vo.setPrice(new BigDecimal(dish.getStandardPrice()).divide(new BigDecimal(100)));
+                } else if (dish.getBeveragePrice() != null) {
+                    vo.setPrice(new BigDecimal(dish.getBeveragePrice()).divide(new BigDecimal(100)));
+                }
+                if (dish.getMerchantCuisineId() != null) {
+                    vo.setCuisine(dish.getMerchantCuisineId().intValue());
+                }
+            }
+        }
+        Object nameObj = configData.get("name");
+        if (nameObj != null && (vo.getName() == null || vo.getName().isEmpty())) {
+            vo.setName(nameObj.toString());
+        }
+        Object imgObj = configData.get("img");
+        if (imgObj != null) {
+            vo.setImg(imgObj.toString());
+        }
+        if (vo.getImg() == null || vo.getImg().isEmpty()) {
+            vo.setImg(getDefaultDishImage());
+        }
+        if (vo.getPrompt() == null) {
+            vo.setPrompt("店主精选推荐");
+        }
+        if (vo.getPrice() == null) {
+            vo.setPrice(new BigDecimal("0.00"));
+        }
+        return vo.getName() != null ? vo : null;
     }
 
 

@@ -211,9 +211,12 @@ public class HomepageConfigServiceImpl implements HomepageConfigService {
     }
 
     /**
-     * 验证精选菜系配置
+     * 验证精选菜系配置（兼容单条扁平字段与 cuisines 数组）
      */
     private boolean validateCuisineConfig(JSONObject config) {
+        if (config.get("cuisineId") != null && config.getStr("name") != null) {
+            return true;
+        }
         JSONArray cuisines = config.getJSONArray("cuisines");
         if (cuisines == null || cuisines.isEmpty()) {
             return false;
@@ -229,9 +232,12 @@ public class HomepageConfigServiceImpl implements HomepageConfigService {
     }
 
     /**
-     * 验证推荐商品配置
+     * 验证推荐商品配置（兼容单条扁平字段与 products 数组）
      */
     private boolean validateProductConfig(JSONObject config) {
+        if (config.get("dishId") != null && config.getStr("name") != null) {
+            return true;
+        }
         JSONArray products = config.getJSONArray("products");
         if (products == null || products.isEmpty()) {
             return false;
