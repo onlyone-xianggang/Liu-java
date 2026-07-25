@@ -7,15 +7,21 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient.IngredientDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.cuisine.CuisineCategoryDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
 import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
+import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
 import cn.iocoder.yudao.module.takeout.service.cuisine.CuisineCategoryService;
+import cn.iocoder.yudao.module.takeout.service.config.TakeoutConfigService;
+import cn.iocoder.yudao.module.takeout.controller.admin.config.vo.TakeoutConfigSaveReqVO;
+import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppCarouselRespVO;
+import cn.iocoder.yudao.module.takeout.util.TakeoutCarouselConfigUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -55,6 +61,9 @@ public class AppTakeoutShopkeeperController {
     private MerchantAnnouncementService merchantAnnouncementService;
 
     @Resource
+    private IngredientService ingredientService;
+
+    @Resource
     private MerchantCuisineService merchantCuisineService;
 
     @Resource
@@ -65,6 +74,9 @@ public class AppTakeoutShopkeeperController {
 
     @Resource
     private cn.iocoder.yudao.module.takeout.service.order.OrderService orderService;
+
+    @Resource
+    private TakeoutConfigService takeoutConfigService;
 
     // ==================== 店主注册与信息管理 ====================
 
@@ -360,6 +372,58 @@ public class AppTakeoutShopkeeperController {
         return success(BeanUtils.toBean(announcementList, AppShopkeeperAnnouncementRespVO.class));
     }
 
+    // ==================== 每日食材管理 ====================
+
+    @PostMapping("/ingredient/create")
+    @Operation(summary = "新增每日食材")
+    public CommonResult<Long> createIngredient(@Valid @RequestBody AppShopkeeperIngredientCreateReqVO createReqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(createReqVO.getMerchantId(), userId);
+
+        if (createReqVO.getStatus() == null) {
+            createReqVO.setStatus(1);
+        }
+        Long id = ingredientService.createIngredient(
+                BeanUtils.toBean(createReqVO, cn.iocoder.yudao.module.takeout.controller.admin.ingredient.vo.IngredientSaveReqVO.class));
+        return success(id);
+    }
+
+    @PutMapping("/ingredient/update")
+    @Operation(summary = "更新每日食材")
+    public CommonResult<Boolean> updateIngredient(@Valid @RequestBody AppShopkeeperIngredientUpdateReqVO updateReqVO) {
+        Long userId = getLoginUserId();
+        IngredientDO ingredient = ingredientService.getIngredient(updateReqVO.getId());
+        if (ingredient != null) {
+            validateShopOwnership(ingredient.getMerchantId(), userId);
+        }
+        ingredientService.updateIngredient(
+                BeanUtils.toBean(updateReqVO, cn.iocoder.yudao.module.takeout.controller.admin.ingredient.vo.IngredientSaveReqVO.class));
+        return success(true);
+    }
+
+    @DeleteMapping("/ingredient/delete")
+    @Operation(summary = "删除每日食材")
+    @Parameter(name = "id", description = "食材ID", required = true)
+    public CommonResult<Boolean> deleteIngredient(@RequestParam("id") Long id) {
+        Long userId = getLoginUserId();
+        IngredientDO ingredient = ingredientService.getIngredient(id);
+        if (ingredient != null) {
+            validateShopOwnership(ingredient.getMerchantId(), userId);
+        }
+        ingredientService.deleteIngredient(id);
+        return success(true);
+    }
+
+    @GetMapping("/ingredient/list")
+    @Operation(summary = "获取我的每日食材列表（含历史，供维护）")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<List<AppShopkeeperIngredientRespVO>> getMyIngredientList(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+        List<IngredientDO> list = ingredientService.getIngredientListByMerchantId(merchantId);
+        return success(BeanUtils.toBean(list, AppShopkeeperIngredientRespVO.class));
+    }
+
     // ==================== 营业管理 ====================
 
     @PostMapping("/business/toggle")
@@ -376,6 +440,35 @@ public class AppTakeoutShopkeeperController {
         // 更新营业状态
         merchantService.updateBusinessStatus(merchantId, status);
         
+        return success(true);
+    }
+
+    // ==================== 首页轮播图管理 ====================
+
+    @GetMapping("/carousel/list")
+    @Operation(summary = "获取店铺首页轮播图")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<List<AppCarouselRespVO>> getCarouselList(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+
+        String configValue = takeoutConfigService.getConfigValue(merchantId, "carousel");
+        return success(TakeoutCarouselConfigUtils.parse(configValue));
+    }
+
+    @PutMapping("/carousel/save")
+    @Operation(summary = "保存店铺首页轮播图")
+    public CommonResult<Boolean> saveCarousel(@Valid @RequestBody AppShopkeeperCarouselSaveReqVO saveReqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(saveReqVO.getMerchantId(), userId);
+
+        TakeoutConfigSaveReqVO configReqVO = new TakeoutConfigSaveReqVO();
+        configReqVO.setMerchantId(saveReqVO.getMerchantId());
+        configReqVO.setConfigKey("carousel");
+        configReqVO.setConfigValue(TakeoutCarouselConfigUtils.stringify(saveReqVO.getSlides()));
+        configReqVO.setType(99);
+        configReqVO.setStatus(1);
+        takeoutConfigService.saveTakeoutConfigByKey(configReqVO);
         return success(true);
     }
 

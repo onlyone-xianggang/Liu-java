@@ -2,15 +2,16 @@ package cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
 
-import java.util.List;
+import java.time.LocalDate;
 
-@TableName(value = "takeout_ingredient", autoResultMap = true)
+/**
+ * 每日食材展示 DO
+ */
+@TableName("takeout_ingredient")
 @KeySequence("takeout_ingredient_seq")
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -23,17 +24,34 @@ public class IngredientDO extends BaseDO {
     @TableId
     private Long id;
 
+    /**
+     * 关联商家ID
+     */
     private Long merchantId;
 
-    private String title;
+    /**
+     * 图片URL
+     */
+    private String imageUrl;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
-    private List<String> images;
+    /**
+     * 文字说明
+     */
+    private String description;
 
-    private Integer type;
+    /**
+     * 拍摄日期（默认当日）
+     */
+    private LocalDate photoDate;
 
+    /**
+     * 状态（0禁用/1启用）
+     */
     private Integer status;
 
+    /**
+     * 排序序号
+     */
     private Integer sortOrder;
 
 }

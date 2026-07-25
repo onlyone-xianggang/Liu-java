@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.takeout.controller.app.ingredient;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.takeout.controller.app.ingredient.vo.AppIngredientRespVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient.IngredientDO;
-import cn.iocoder.yudao.module.takeout.dal.mysql.ingredient.IngredientMapper;
+import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,13 +28,14 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 public class AppTakeoutIngredientController {
 
     @Resource
-    private IngredientMapper ingredientMapper;
+    private IngredientService ingredientService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得食材展示列表")
+    @Operation(summary = "获得今日食材展示列表（仅今日创建）")
     @Parameter(name = "merchantId", description = "商家ID", required = true)
-    public CommonResult<List<IngredientDO>> getIngredientList(@RequestParam("merchantId") Long merchantId) {
-        return success(ingredientMapper.selectListByMerchantId(merchantId));
+    public CommonResult<List<AppIngredientRespVO>> getIngredientList(@RequestParam("merchantId") Long merchantId) {
+        List<IngredientDO> list = ingredientService.getTodayIngredientList(merchantId);
+        return success(BeanUtils.toBean(list, AppIngredientRespVO.class));
     }
 
 }

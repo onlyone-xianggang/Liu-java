@@ -164,12 +164,12 @@ INSERT INTO takeout_merchant_display_image (id, merchant_id, image_url, image_ty
 ON DUPLICATE KEY UPDATE status = 1, image_url = VALUES(image_url);
 
 -- -----------------------------------------------------------------------------
--- 7b. 每日食材展示（首页/关于页素材）
+-- 7b. 每日食材展示（首页仅展示今日创建记录）
 -- -----------------------------------------------------------------------------
-INSERT INTO takeout_ingredient (id, merchant_id, title, images, type, status, sort_order, creator, updater, tenant_id) VALUES
-(1, 1, '今日新鲜时蔬', JSON_ARRAY(@img2, @img4), 1, 1, 1, 'system', 'system', 1),
-(2, 1, '精选肉类食材', JSON_ARRAY(@img1, @img5), 1, 1, 2, 'system', 'system', 1)
-ON DUPLICATE KEY UPDATE title = VALUES(title), status = 1;
+INSERT INTO takeout_ingredient (id, merchant_id, image_url, description, photo_date, status, sort_order, creator, updater, tenant_id) VALUES
+(1, 1, @img2, '今日新鲜时蔬', CURDATE(), 1, 1, 'system', 'system', 1),
+(2, 1, @img1, '精选肉类食材', CURDATE(), 1, 2, 'system', 'system', 1)
+ON DUPLICATE KEY UPDATE image_url = VALUES(image_url), description = VALUES(description), photo_date = VALUES(photo_date), status = 1;
 
 -- -----------------------------------------------------------------------------
 -- 8. 店铺配置（轮播 / 文案）

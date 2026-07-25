@@ -6,11 +6,14 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.category.CategoryDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.config.HomepageConfigDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient.IngredientDO;
 import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.category.CategoryService;
 import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
+import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -57,6 +60,9 @@ public class AppTakeoutHomeController {
     @Resource
     private MerchantCuisineService merchantCuisineService;
 
+    @Resource
+    private IngredientService ingredientService;
+
     @GetMapping("/data")
     @Operation(summary = "获取首页数据")
     public CommonResult<AppHomeDataRespVO> getHomeData() {
@@ -73,8 +79,17 @@ public class AppTakeoutHomeController {
         
         // 获取今日推荐
         respVO.setRecommendationList(getTodayRecommendations());
+
+        // 每日食材（仅今日创建）
+        respVO.setIngredientList(getTodayIngredients());
         
         return success(respVO);
+    }
+
+    @GetMapping("/ingredients")
+    @Operation(summary = "获取今日食材（仅今日创建）")
+    public CommonResult<List<AppHomeIngredientRespVO>> getIngredients() {
+        return success(getTodayIngredients());
     }
 
     @GetMapping("/carousel")
@@ -233,6 +248,19 @@ public class AppTakeoutHomeController {
         } catch (Exception e) {
             log.error("获取精选菜系失败", e);
             return getDefaultSelectedCuisines();
+        }
+    }
+
+    /**
+     * 获取今日食材（仅今日创建且启用）
+     */
+    private List<AppHomeIngredientRespVO> getTodayIngredients() {
+        try {
+            List<IngredientDO> list = ingredientService.getTodayIngredientList(DEFAULT_MERCHANT_ID);
+            return BeanUtils.toBean(list, AppHomeIngredientRespVO.class);
+        } catch (Exception e) {
+            log.error("获取今日食材失败", e);
+            return List.of();
         }
     }
 

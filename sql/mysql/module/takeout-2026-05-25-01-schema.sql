@@ -171,9 +171,9 @@ DROP TABLE IF EXISTS takeout_ingredient;
 CREATE TABLE takeout_ingredient (
   id BIGINT NOT NULL AUTO_INCREMENT COMMENT '食材展示ID',
   merchant_id BIGINT NOT NULL COMMENT '关联商家ID',
-  title VARCHAR(256) NOT NULL COMMENT '食材提示标题',
-  images JSON COMMENT '食材图片URL数组',
-  type TINYINT NOT NULL DEFAULT 1 COMMENT '类型',
+  image_url VARCHAR(512) NOT NULL COMMENT '图片URL',
+  description VARCHAR(512) NOT NULL COMMENT '文字说明',
+  photo_date DATE NOT NULL COMMENT '拍摄日期（默认当日）',
   status TINYINT NOT NULL DEFAULT 1 COMMENT '状态（0禁用/1启用）',
   sort_order INT DEFAULT 0 COMMENT '排序序号',
   creator VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '创建者',
@@ -183,7 +183,8 @@ CREATE TABLE takeout_ingredient (
   deleted BIT(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   tenant_id BIGINT NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (id),
-  INDEX idx_merchant_status (merchant_id, status, sort_order, deleted) COMMENT '商家食材展示索引'
+  INDEX idx_merchant_status (merchant_id, status, sort_order, deleted) COMMENT '商家食材展示索引',
+  INDEX idx_merchant_create_time (merchant_id, create_time, status, deleted) COMMENT '首页今日食材索引'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='每日食材展示表';
 
 -- 首页精选配置（轮播图统一走 takeout_config.config_key=carousel，本表不再存轮播）

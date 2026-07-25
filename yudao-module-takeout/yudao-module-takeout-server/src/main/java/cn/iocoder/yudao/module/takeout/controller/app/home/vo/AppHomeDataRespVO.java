@@ -25,4 +25,7 @@ public class AppHomeDataRespVO {
 
     @Schema(description = "今日推荐列表")
     private List<AppRecommendationRespVO> recommendationList;
+
+    @Schema(description = "每日食材列表（仅今日创建）")
+    private List<AppHomeIngredientRespVO> ingredientList;
 }
