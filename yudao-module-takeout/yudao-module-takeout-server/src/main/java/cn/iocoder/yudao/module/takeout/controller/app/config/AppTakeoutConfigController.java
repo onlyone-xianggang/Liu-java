@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
 import cn.iocoder.yudao.module.takeout.service.config.TakeoutConfigService;
 import cn.iocoder.yudao.module.takeout.service.schedule.MerchantScheduleService;
 import cn.iocoder.yudao.module.takeout.service.schedule.MerchantScheduleValidateService;
+import cn.iocoder.yudao.module.takeout.util.TakeoutCarouselConfigUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.format.annotation.DateTimeFormat;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -113,7 +114,7 @@ public class AppTakeoutConfigController {
     public CommonResult<List<AppCarouselRespVO>> getCarousel(
             @RequestParam(value = "merchantId", defaultValue = "1") Long merchantId) {
         String configValue = takeoutConfigService.getConfigValueWithFallback(merchantId, "carousel");
-        List<AppCarouselRespVO> result = parseCarouselConfig(configValue);
+        List<AppCarouselRespVO> result = TakeoutCarouselConfigUtils.parse(configValue);
         if (!result.isEmpty()) {
             return success(result);
         }
@@ -384,36 +385,6 @@ public class AppTakeoutConfigController {
             }
         }
         return defaultValue;
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<AppCarouselRespVO> parseCarouselConfig(String configValue) {
-        if (configValue == null || configValue.isBlank()) {
-            return List.of();
-        }
-        try {
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            List<Map<String, Object>> items = mapper.readValue(configValue, List.class);
-            List<AppCarouselRespVO> result = new ArrayList<>();
-            for (int i = 0; i < items.size(); i++) {
-                Map<String, Object> item = items.get(i);
-                AppCarouselRespVO vo = new AppCarouselRespVO();
-                vo.setId((long) (i + 1));
-                vo.setTitle(item.getOrDefault("title", "轮播图").toString());
-                Object img = item.containsKey("img") ? item.get("img") : item.get("imageUrl");
-                vo.setImageUrl(img != null ? img.toString() : "");
-                Object link = item.containsKey("link") ? item.get("link") : item.get("linkUrl");
-                vo.setLinkUrl(link != null ? link.toString() : "");
-                vo.setLinkType(1);
-                Object sort = item.get("sort");
-                vo.setSortOrder(sort instanceof Number ? ((Number) sort).intValue() : i);
-                result.add(vo);
-            }
-            return result;
-        } catch (Exception e) {
-            log.warn("解析轮播配置失败: {}", configValue, e);
-            return List.of();
-        }
     }
 
 }

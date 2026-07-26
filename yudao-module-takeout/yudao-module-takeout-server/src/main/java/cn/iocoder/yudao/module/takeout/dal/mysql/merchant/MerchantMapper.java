@@ -29,4 +29,10 @@ public interface MerchantMapper extends BaseMapperX<MerchantDO> {
         return selectOne(MerchantDO::getName, name);
     }
 
+    default java.util.List<MerchantDO> selectListByOwnerUserId(Long ownerUserId) {
+        return selectList(new LambdaQueryWrapperX<MerchantDO>()
+                .eq(MerchantDO::getOwnerUserId, ownerUserId)
+                .orderByDesc(MerchantDO::getId));
+    }
+
 }

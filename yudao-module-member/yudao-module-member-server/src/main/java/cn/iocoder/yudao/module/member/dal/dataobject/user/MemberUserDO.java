@@ -113,6 +113,10 @@ public class MemberUserDO extends TenantBaseDO {
      */
     private Integer areaId;
     /**
+     * 默认取餐点编号（关联 takeout 取餐点 ID）
+     */
+    private Long deliveryPointId;
+    /**
      * 用户备注
      */
     private String mark;

@@ -12,6 +12,7 @@ public interface ErrorCodeConstants {
     // ========== 商家模块 2-100-001-000 ==========
     ErrorCode MERCHANT_NOT_EXISTS = new ErrorCode(2_100_001_001, "商家不存在");
     ErrorCode MERCHANT_NAME_DUPLICATE = new ErrorCode(2_100_001_002, "商家名称已存在");
+    ErrorCode MERCHANT_NOT_OWNER = new ErrorCode(2_100_001_003, "您没有权限操作此店铺");
 
     // ========== 菜系模块 2-100-002-000 ==========
     ErrorCode CUISINE_CATEGORY_NOT_EXISTS = new ErrorCode(2_100_002_001, "菜系不存在");

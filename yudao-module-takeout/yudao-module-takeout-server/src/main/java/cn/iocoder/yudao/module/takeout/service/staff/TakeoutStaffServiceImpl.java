@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.takeout.framework.staff.TakeoutMemberTypeHelper;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.order.OrderService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,10 @@ import org.springframework.validation.annotation.Validated;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.ORDER_NOT_BELONG_MERCHANT;
+import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.ORDER_NOT_EXISTS;
 
 @Service
 @Validated
@@ -45,10 +50,13 @@ public class TakeoutStaffServiceImpl implements TakeoutStaffService {
   private DishService dishService;
   @Resource
   private MerchantCuisineService merchantCuisineService;
+  @Resource
+  private MerchantService merchantService;
 
   @Override
   public List<AppStaffOrderRespVO> getStaffOrderList(Long userId, Long merchantId, Integer status) {
     memberTypeHelper.requireStaff(userId);
+    validateStaffMerchantAccess(userId, merchantId);
     List<OrderDO> orders = orderMapper.selectList(new cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX<OrderDO>()
         .eq(OrderDO::getMerchantId, merchantId)
         .eqIfPresent(OrderDO::getStatus, status)
@@ -59,18 +67,30 @@ public class TakeoutStaffServiceImpl implements TakeoutStaffService {
   @Override
   public void releaseMeal(Long userId, Long orderId) {
     memberTypeHelper.requireOwner(userId);
+    OrderDO order = orderService.getOrder(orderId);
+    if (order == null) {
+      throw exception(ORDER_NOT_EXISTS);
+    }
+    merchantService.validateMerchantOwner(order.getMerchantId(), userId);
     orderService.finishPreparing(orderId);
   }
 
   @Override
   public void markDelivered(Long userId, Long orderId) {
     memberTypeHelper.requireCourier(userId);
+    OrderDO order = orderService.getOrder(orderId);
+    if (order == null) {
+      throw exception(ORDER_NOT_EXISTS);
+    }
+    // 配送员操作按订单所属商家隔离（当前无 courier-merchant 绑定表）
+    validateStaffMerchantAccess(userId, order.getMerchantId());
     orderService.confirmDelivered(orderId);
   }
 
   @Override
   public AppStaffOrderRespVO getOrderByPickupCode(Long userId, Long merchantId, String pickupCode) {
     memberTypeHelper.requireStaff(userId);
+    validateStaffMerchantAccess(userId, merchantId);
     OrderDO order = orderService.getOrderByMerchantPickupCode(merchantId, pickupCode);
     return buildStaffOrder(order);
   }
@@ -78,12 +98,14 @@ public class TakeoutStaffServiceImpl implements TakeoutStaffService {
   @Override
   public void markDeliveredByPickupCode(Long userId, Long merchantId, String pickupCode) {
     memberTypeHelper.requireCourier(userId);
+    validateStaffMerchantAccess(userId, merchantId);
     orderService.pickUpOrderByMerchantPickupCode(merchantId, pickupCode);
   }
 
   @Override
   public List<AppStaffMealTicketRespVO> getMealTickets(Long userId, Long merchantId, LocalDate expectedDate, Integer mealType) {
     memberTypeHelper.requireOwner(userId);
+    merchantService.validateMerchantOwner(merchantId, userId);
     List<OrderDO> orders = orderMapper.selectListByMerchantAndDateAndMeal(merchantId, expectedDate, mealType,
         List.of(TakeoutOrderStatusEnum.WAITING_PREP.getStatus()));
     Map<Long, MerchantCuisineDO> cuisineMap = merchantCuisineService.getMerchantCuisineListByMerchantId(merchantId).stream()
@@ -128,6 +150,7 @@ public class TakeoutStaffServiceImpl implements TakeoutStaffService {
   @Override
   public AppStaffProcurementStatRespVO getProcurementStats(Long userId, Long merchantId, LocalDate expectedDate, Integer mealType) {
     memberTypeHelper.requireOwner(userId);
+    merchantService.validateMerchantOwner(merchantId, userId);
     List<OrderDO> orders = orderMapper.selectListByMerchantAndDateAndMeal(merchantId, expectedDate, mealType, ACTIVE_STATUSES);
     List<Long> orderIds = orders.stream().map(OrderDO::getId).collect(Collectors.toList());
     List<OrderItemDO> allItems = orderItemMapper.selectListByOrderIds(orderIds);
@@ -169,6 +192,18 @@ public class TakeoutStaffServiceImpl implements TakeoutStaffService {
     resp.setDishStats(new ArrayList<>(dishStatMap.values()));
     resp.setMaterialSummary(materialList);
     return resp;
+  }
+
+  /**
+   * 店主：必须拥有该店；配送员：暂允许操作任意营业店（后续可加绑定表）
+   */
+  private void validateStaffMerchantAccess(Long userId, Long merchantId) {
+    if (merchantId == null) {
+      throw exception(ORDER_NOT_BELONG_MERCHANT);
+    }
+    if (cn.iocoder.yudao.module.member.enums.MemberTypeEnum.isOwner(memberTypeHelper.getMemberType(userId))) {
+      merchantService.validateMerchantOwner(merchantId, userId);
+    }
   }
 
   private AppStaffOrderRespVO buildStaffOrder(OrderDO order) {

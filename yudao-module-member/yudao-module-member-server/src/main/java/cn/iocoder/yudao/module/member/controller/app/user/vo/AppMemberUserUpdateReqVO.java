@@ -20,4 +20,7 @@ public class AppMemberUserUpdateReqVO {
     @Schema(description = "性别", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer sex;
 
+    @Schema(description = "默认取餐点编号", example = "1")
+    private Long deliveryPointId;
+
 }

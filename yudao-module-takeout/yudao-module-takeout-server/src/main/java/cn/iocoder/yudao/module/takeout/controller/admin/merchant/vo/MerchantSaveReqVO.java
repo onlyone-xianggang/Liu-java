@@ -47,4 +47,7 @@ public class MerchantSaveReqVO {
     @NotNull(message = "营业状态不能为空")
     private Integer businessStatus;
 
+    @Schema(description = "店主会员用户ID", example = "285")
+    private Long ownerUserId;
+
 }

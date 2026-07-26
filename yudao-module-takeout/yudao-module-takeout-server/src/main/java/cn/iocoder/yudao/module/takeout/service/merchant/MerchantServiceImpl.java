@@ -2,10 +2,12 @@ package cn.iocoder.yudao.module.takeout.service.merchant;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.member.enums.MemberTypeEnum;
 import cn.iocoder.yudao.module.takeout.controller.admin.merchant.vo.MerchantPageReqVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.merchant.vo.MerchantSaveReqVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.merchant.MerchantMapper;
+import cn.iocoder.yudao.module.takeout.framework.staff.TakeoutMemberTypeHelper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -29,6 +31,9 @@ public class MerchantServiceImpl implements MerchantService {
 
     @Resource
     private MerchantMapper merchantMapper;
+
+    @Resource
+    private TakeoutMemberTypeHelper memberTypeHelper;
 
     @Override
     public Long createMerchant(@Valid MerchantSaveReqVO createReqVO) {
@@ -105,10 +110,33 @@ public class MerchantServiceImpl implements MerchantService {
 
     @Override
     public List<MerchantDO> getMerchantsByOwnerUserId(Long ownerUserId) {
-        // TODO: 这里需要在MerchantDO中添加ownerUserId字段，或创建店主关联表
-        // 暂时返回空列表，实际项目中需要根据ownerUserId查询
-        log.warn("getMerchantsByOwnerUserId 方法需要实现店主关联逻辑，ownerUserId: {}", ownerUserId);
-        return merchantMapper.selectList(); // 暂时返回所有商家
+        if (ownerUserId == null) {
+            return List.of();
+        }
+        return merchantMapper.selectListByOwnerUserId(ownerUserId);
+    }
+
+    @Override
+    public void validateMerchantOwner(Long merchantId, Long userId) {
+        MerchantDO merchant = getMerchant(merchantId);
+        if (merchant == null) {
+            throw exception(MERCHANT_NOT_EXISTS);
+        }
+        if (merchant.getOwnerUserId() != null) {
+            if (!merchant.getOwnerUserId().equals(userId)) {
+                throw exception(MERCHANT_NOT_OWNER);
+            }
+            return;
+        }
+        // 历史未绑定数据：店主角色首次操作时自动认领，避免演示环境全挂
+        if (!MemberTypeEnum.isOwner(memberTypeHelper.getMemberType(userId))) {
+            throw exception(MERCHANT_NOT_OWNER);
+        }
+        MerchantDO claim = new MerchantDO();
+        claim.setId(merchantId);
+        claim.setOwnerUserId(userId);
+        merchantMapper.updateById(claim);
+        log.info("商家自动认领成功，merchantId={}, ownerUserId={}", merchantId, userId);
     }
 
     @Override

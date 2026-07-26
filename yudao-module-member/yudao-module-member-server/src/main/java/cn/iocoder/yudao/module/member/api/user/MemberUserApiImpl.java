@@ -58,4 +58,10 @@ public class MemberUserApiImpl implements MemberUserApi {
         return success(true);
     }
 
+    @Override
+    public CommonResult<Boolean> updateUserDeliveryPointId(Long userId, Long deliveryPointId) {
+        userService.updateUserDeliveryPointId(userId, deliveryPointId);
+        return success(true);
+    }
+
 }

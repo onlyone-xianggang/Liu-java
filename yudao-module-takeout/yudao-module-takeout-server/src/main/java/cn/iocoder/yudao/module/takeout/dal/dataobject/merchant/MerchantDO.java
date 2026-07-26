@@ -79,4 +79,9 @@ public class MerchantDO extends BaseDO {
      */
     private Integer businessStatus;
 
+    /**
+     * 店主会员用户ID
+     */
+    private Long ownerUserId;
+
 }

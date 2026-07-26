@@ -38,4 +38,7 @@ public class MemberUserRespDTO {
     @Schema(description = "会员岗位（0店主/1配送员/3顾客）", example = "3")
     private Integer memberType;
 
+    @Schema(description = "默认取餐点编号", example = "1")
+    private Long deliveryPointId;
+
 }

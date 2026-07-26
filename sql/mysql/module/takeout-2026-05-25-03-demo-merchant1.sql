@@ -33,13 +33,14 @@ UPDATE takeout_cuisine_category SET tenant_id = 1 WHERE tenant_id = 0;
 -- -----------------------------------------------------------------------------
 INSERT INTO takeout_merchant (
   id, name, license_url, province, city, district, address_detail,
-  latitude, longitude, contact_phone, business_status, creator, updater, tenant_id
+  latitude, longitude, contact_phone, business_status, owner_user_id, creator, updater, tenant_id
 ) VALUES (
   1, '川香美食',
   'http://lengjiaotec.oss-cn-shenzhen.aliyuncs.com/10d276c253570678361612b74e145d9d591b1a0c1072b0b4b2d05314c67d720a.jpg',
   '广东省', '深圳市', '南山区', '科技园南区深南大道9988号',
-  22.53620000, 113.94010000, '0755-12345678', 1, 'system', 'system', 1
+  22.53620000, 113.94010000, '0755-12345678', 1, NULL, 'system', 'system', 1
 ) ON DUPLICATE KEY UPDATE name = VALUES(name), business_status = 1, contact_phone = VALUES(contact_phone);
+-- owner_user_id 为空时：店主角色首次操作店铺会自动认领；也可手动 UPDATE 绑定
 
 -- -----------------------------------------------------------------------------
 -- 3. 商家菜系

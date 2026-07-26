@@ -8,9 +8,17 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.apply.OrderDamageClaimDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.order.OrderDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.apply.DeliveryLocationApplyMapper;
 import cn.iocoder.yudao.module.takeout.dal.mysql.apply.OrderDamageClaimMapper;
+import cn.hutool.core.net.NetUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
+import cn.iocoder.yudao.module.pay.api.refund.PayRefundApi;
+import cn.iocoder.yudao.module.pay.api.refund.dto.PayRefundCreateReqDTO;
+import cn.iocoder.yudao.module.takeout.framework.order.config.TakeoutOrderProperties;
 import cn.iocoder.yudao.module.takeout.framework.staff.TakeoutMemberTypeHelper;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.order.OrderService;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -18,10 +26,12 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
 import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.ORDER_NOT_EXISTS;
 
 @Service
 @Validated
+@Slf4j
 public class TakeoutApplyService {
 
     @Resource
@@ -32,6 +42,12 @@ public class TakeoutApplyService {
     private OrderService orderService;
     @Resource
     private TakeoutMemberTypeHelper memberTypeHelper;
+    @Resource
+    private MerchantService merchantService;
+    @Resource
+    private PayRefundApi payRefundApi;
+    @Resource
+    private TakeoutOrderProperties takeoutOrderProperties;
 
     public Long createDeliveryLocationApply(Long userId, AppDeliveryLocationApplyCreateReqVO reqVO) {
         DeliveryLocationApplyDO apply = BeanUtils.toBean(reqVO, DeliveryLocationApplyDO.class);
@@ -50,6 +66,7 @@ public class TakeoutApplyService {
 
     public List<DeliveryLocationApplyDO> getDeliveryLocationAppliesForOwner(Long userId, Long merchantId, Integer status) {
         memberTypeHelper.requireOwner(userId);
+        merchantService.validateMerchantOwner(merchantId, userId);
         return deliveryLocationApplyMapper.selectListByMerchantId(merchantId, status);
     }
 
@@ -60,6 +77,7 @@ public class TakeoutApplyService {
         if (apply == null) {
             throw exception(cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.DELIVERY_LOCATION_APPLY_NOT_EXISTS);
         }
+        merchantService.validateMerchantOwner(apply.getMerchantId(), userId);
         DeliveryLocationApplyDO update = new DeliveryLocationApplyDO();
         update.setId(id);
         update.setStatus(status);
@@ -92,12 +110,35 @@ public class TakeoutApplyService {
         if (claim == null) {
             throw exception(cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.ORDER_DAMAGE_CLAIM_NOT_EXISTS);
         }
+        merchantService.validateMerchantOwner(claim.getMerchantId(), userId);
         OrderDamageClaimDO update = new OrderDamageClaimDO();
         update.setId(id);
         update.setStatus(status);
         update.setAuditRemark(auditRemark);
         orderDamageClaimMapper.updateById(update);
-        // TODO: status=1 时对接 pay 模块微信退款
+        // 审核通过：按索赔金额发起退款
+        if (Integer.valueOf(1).equals(status)
+                && claim.getClaimAmount() != null
+                && claim.getClaimAmount() > 0) {
+            OrderDO order = orderService.getOrder(claim.getOrderId());
+            if (order == null || order.getPayOrderId() == null) {
+                log.warn("餐损退款跳过：订单或支付单不存在 claimId={}, orderId={}", id, claim.getOrderId());
+                return;
+            }
+            int refundPrice = Math.min(claim.getClaimAmount(),
+                    order.getTotalAmount() != null ? order.getTotalAmount() : claim.getClaimAmount());
+            payRefundApi.createRefund(new PayRefundCreateReqDTO()
+                    .setAppKey(takeoutOrderProperties.getPayAppKey())
+                    .setUserIp(StrUtil.blankToDefault(getClientIP(), NetUtil.getLocalhostStr()))
+                    .setUserId(order.getUserId())
+                    .setUserType(UserTypeEnum.MEMBER.getValue())
+                    .setMerchantOrderId(String.valueOf(order.getId()))
+                    .setMerchantRefundId("takeout-damage-" + id)
+                    .setReason(StrUtil.maxLength(
+                            StrUtil.blankToDefault(auditRemark, "餐损索赔退款"), 128))
+                    .setPrice(refundPrice)).checkError();
+            log.info("餐损退款已发起：claimId={}, orderId={}, amount={}", id, order.getId(), refundPrice);
+        }
     }
 
 }

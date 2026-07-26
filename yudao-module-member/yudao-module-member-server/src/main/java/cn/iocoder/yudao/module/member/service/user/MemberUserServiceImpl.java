@@ -319,4 +319,13 @@ public class MemberUserServiceImpl implements MemberUserService {
         return true;
     }
 
+    @Override
+    public void updateUserDeliveryPointId(Long userId, Long deliveryPointId) {
+        validateUserExists(userId);
+        memberUserMapper.updateById(MemberUserDO.builder()
+                .id(userId)
+                .deliveryPointId(deliveryPointId)
+                .build());
+    }
+
 }

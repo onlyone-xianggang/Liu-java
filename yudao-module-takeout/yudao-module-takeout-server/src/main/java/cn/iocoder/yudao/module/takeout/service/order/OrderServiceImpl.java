@@ -34,10 +34,14 @@ import cn.iocoder.yudao.module.takeout.framework.order.config.TakeoutOrderProper
 import cn.iocoder.yudao.module.pay.api.order.PayOrderApi;
 import cn.iocoder.yudao.module.pay.api.order.dto.PayOrderCreateReqDTO;
 import cn.iocoder.yudao.module.pay.api.order.dto.PayOrderRespDTO;
+import cn.iocoder.yudao.module.pay.api.refund.PayRefundApi;
+import cn.iocoder.yudao.module.pay.api.refund.dto.PayRefundCreateReqDTO;
 import cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.coupon.UserCouponDO;
+import cn.iocoder.yudao.module.takeout.service.cart.CartService;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.RandomUtil;
@@ -91,6 +95,12 @@ public class OrderServiceImpl implements OrderService {
 
     @Resource
     private PayOrderApi payOrderApi;
+
+    @Resource
+    private PayRefundApi payRefundApi;
+
+    @Resource
+    private CartService cartService;
 
     @Resource
     private TakeoutOrderProperties takeoutOrderProperties;
@@ -315,6 +325,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private void doCancelOrder(OrderDO order, String cancelReason) {
+        Integer previousStatus = order.getStatus();
         OrderDO updateObj = new OrderDO();
         updateObj.setId(order.getId());
         updateObj.setStatus(STATUS_CANCELED);
@@ -325,8 +336,34 @@ public class OrderServiceImpl implements OrderService {
         takeoutPointsService.restorePointsOnCancel(order.getUserId(), order.getId());
         takeoutCouponService.restoreCouponOnCancel(order.getUserId(), order.getId(), order.getCouponId());
         restoreOrderItemsStock(order);
+        // 已支付待出餐：发起支付退款
+        if (STATUS_WAITING_PREP.equals(previousStatus)
+                && order.getPayOrderId() != null
+                && order.getTotalAmount() != null
+                && order.getTotalAmount() > 0) {
+            createPayRefund(order, cancelReason != null ? cancelReason : "订单取消退款");
+        }
 
         log.info("订单取消：订单ID={}, 订单号={}, 取消原因={}", order.getId(), order.getOrderNo(), cancelReason);
+    }
+
+    private void createPayRefund(OrderDO order, String reason) {
+        try {
+            payRefundApi.createRefund(new PayRefundCreateReqDTO()
+                    .setAppKey(takeoutOrderProperties.getPayAppKey())
+                    .setUserIp(StrUtil.blankToDefault(getClientIP(), NetUtil.getLocalhostStr()))
+                    .setUserId(order.getUserId())
+                    .setUserType(UserTypeEnum.MEMBER.getValue())
+                    .setMerchantOrderId(String.valueOf(order.getId()))
+                    .setMerchantRefundId("takeout-cancel-" + order.getId())
+                    .setReason(StrUtil.maxLength(reason, 128))
+                    .setPrice(order.getTotalAmount())).checkError();
+            log.info("订单退款已发起：orderId={}, payOrderId={}, amount={}",
+                    order.getId(), order.getPayOrderId(), order.getTotalAmount());
+        } catch (Exception e) {
+            log.error("订单退款发起失败：orderId={}, payOrderId={}", order.getId(), order.getPayOrderId(), e);
+            throw e;
+        }
     }
 
     @Override
@@ -589,8 +626,26 @@ public class OrderServiceImpl implements OrderService {
             paidUpdate.setId(order.getId());
             paidUpdate.setStatus(STATUS_WAITING_PREP);
             paidUpdate.setPaymentTime(LocalDateTime.now());
+            paidUpdate.setPickupCode(generateUniquePickupCode());
             orderMapper.updateById(paidUpdate);
             order.setStatus(STATUS_WAITING_PREP);
+            order.setPickupCode(paidUpdate.getPickupCode());
+        }
+
+        // 订餐选定取餐点后，同步写回用户资料默认地址
+        if (createReqVO.getDeliveryPointId() != null) {
+            try {
+                memberUserApi.updateUserDeliveryPointId(userId, createReqVO.getDeliveryPointId()).checkError();
+            } catch (Exception e) {
+                log.warn("[createAppOrder] 同步用户默认取餐点失败 userId={}, deliveryPointId={}",
+                        userId, createReqVO.getDeliveryPointId(), e);
+            }
+        }
+
+        try {
+            cartService.clearCart(userId);
+        } catch (Exception e) {
+            log.warn("[createAppOrder] 清空购物车失败 userId={}", userId, e);
         }
 
         log.info("App 创建订单：orderId={}, orderNo={}, userId={}, payOrderId={}",
@@ -725,9 +780,20 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderPriceCalc calcOrderPrice(Long userId, AppOrderSettlementReqVO req) {
-        int originalAmount = req.getItems().stream()
-                .mapToInt(item -> item.getPrice() * item.getCount())
-                .sum();
+        int originalAmount = 0;
+        for (AppOrderSettlementReqVO.Item item : req.getItems()) {
+            DishDO dish = dishService.getDish(item.getDishId());
+            if (dish == null) {
+                throw exception(DISH_NOT_EXISTS);
+            }
+            if (req.getMerchantId() != null && !req.getMerchantId().equals(dish.getMerchantId())) {
+                throw exception(DISH_NOT_EXISTS);
+            }
+            int unitPrice = resolveDishUnitPrice(dish, item.getSpecType());
+            // 回写服务端单价，后续落库不再信任前端传价
+            item.setPrice(unitPrice);
+            originalAmount += unitPrice * item.getCount();
+        }
         int couponDiscount = 0;
         if (req.getCouponId() != null) {
             UserCouponDO coupon = takeoutCouponService.validateAndGetUsableCoupon(
@@ -742,6 +808,25 @@ public class OrderServiceImpl implements OrderService {
         int totalAmount = Math.max(originalAmount - discountAmount, 0);
         return new OrderPriceCalc(originalAmount, couponDiscount, pointDiscount, discountAmount,
                 totalAmount, pointResult.getUsePoints());
+    }
+
+    private int resolveDishUnitPrice(DishDO dish, String specification) {
+        if (dish == null) {
+            return 0;
+        }
+        if (dish.getProductType() != null && dish.getProductType() == 2) {
+            if (dish.getUnitPrice() != null) {
+                return dish.getUnitPrice();
+            }
+            return dish.getBeveragePrice() != null ? dish.getBeveragePrice() : 0;
+        }
+        if ("frame".equals(specification) && dish.getFramePrice() != null) {
+            return dish.getFramePrice();
+        }
+        if ("small".equals(specification) && dish.getSmallPortionPrice() != null) {
+            return dish.getSmallPortionPrice();
+        }
+        return dish.getStandardPrice() != null ? dish.getStandardPrice() : 0;
     }
 
     private AppOrderSettlementRespVO.PointInfo buildPointInfo(Long userId, int orderAmountAfterCoupon) {

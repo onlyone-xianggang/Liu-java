@@ -45,6 +45,7 @@ CREATE TABLE takeout_merchant (
   longitude DECIMAL(11, 8) COMMENT '经度',
   contact_phone VARCHAR(20) COMMENT '联系电话',
   business_status TINYINT NOT NULL DEFAULT 1 COMMENT '营业状态（1营业/0歇业）',
+  owner_user_id BIGINT NULL COMMENT '店主会员用户ID',
   creator VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '创建者',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updater VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '更新者',
@@ -53,7 +54,8 @@ CREATE TABLE takeout_merchant (
   tenant_id BIGINT NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (id),
   INDEX idx_business_status (business_status, deleted) COMMENT '营业状态索引',
-  INDEX idx_geo (latitude, longitude) COMMENT '地理位置索引'
+  INDEX idx_geo (latitude, longitude) COMMENT '地理位置索引',
+  INDEX idx_owner_user_id (owner_user_id, deleted) COMMENT '店主用户索引'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='外卖商家信息表';
 
 -- 厨房多媒体表（仅厨房直播/宣传视频/厨房实拍，不含营业执照等静态展示）

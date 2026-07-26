@@ -56,8 +56,7 @@ public class AppShopkeeperDishCreateReqVO {
     @Schema(description = "小份材料用量（克）", example = "280")
     private Integer smallPortion;
 
-    @Schema(description = "标准价格（分）", requiredMode = Schema.RequiredMode.REQUIRED, example = "2800")
-    @NotNull(message = "标准价格不能为空")
+    @Schema(description = "标准价格（分，菜品必填）", example = "2800")
     @Min(value = 1, message = "标准价格必须大于0")
     private Integer standardPrice;
 

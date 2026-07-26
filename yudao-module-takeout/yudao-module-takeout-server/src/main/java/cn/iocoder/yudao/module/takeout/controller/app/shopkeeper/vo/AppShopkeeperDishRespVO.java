@@ -29,6 +29,9 @@ public class AppShopkeeperDishRespVO {
     @Schema(description = "商家菜系ID", example = "1")
     private Long merchantCuisineId;
 
+    @Schema(description = "产品类型（1菜品/2饮品）", example = "1")
+    private Integer productType;
+
     @Schema(description = "饮品分类ID", example = "1")
     private Long beverageCategoryId;
 

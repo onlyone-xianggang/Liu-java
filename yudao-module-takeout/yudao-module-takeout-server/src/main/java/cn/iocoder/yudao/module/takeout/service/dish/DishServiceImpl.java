@@ -56,6 +56,9 @@ public class DishServiceImpl implements DishService {
         if (dish.getSalesCycle() == null) {
             dish.setSalesCycle(3); // 默认全天销售
         }
+        if (dish.getProductType() == null) {
+            dish.setProductType(dish.getBeverageCategoryId() != null ? 2 : 1);
+        }
         dishMapper.insert(dish);
         // 返回
         return dish.getId();

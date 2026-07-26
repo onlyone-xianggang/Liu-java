@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Collection;
@@ -57,5 +58,12 @@ public interface MemberUserApi {
     @Operation(summary = "校验用户是否存在")
     @Parameter(name = "id", description = "用户编号", required = true, example = "1")
     CommonResult<Boolean> validateUser(@RequestParam("id") Long id);
+
+    @PutMapping(PREFIX + "/update-delivery-point")
+    @Operation(summary = "更新用户默认取餐点")
+    @Parameter(name = "userId", description = "用户编号", required = true, example = "1")
+    @Parameter(name = "deliveryPointId", description = "取餐点编号", required = true, example = "10")
+    CommonResult<Boolean> updateUserDeliveryPointId(@RequestParam("userId") Long userId,
+                                                    @RequestParam("deliveryPointId") Long deliveryPointId);
 
 }

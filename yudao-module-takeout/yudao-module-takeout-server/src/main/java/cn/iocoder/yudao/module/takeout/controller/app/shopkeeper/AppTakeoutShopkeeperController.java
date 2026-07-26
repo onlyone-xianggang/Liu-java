@@ -156,10 +156,7 @@ public class AppTakeoutShopkeeperController {
     @Operation(summary = "获取我的店铺列表")
     public CommonResult<List<AppShopkeeperInfoRespVO>> getMyShops() {
         Long userId = getLoginUserId();
-        
-        // TODO: 在MerchantService中添加根据ownerUserId查询的方法
         List<MerchantDO> merchantList = merchantService.getMerchantsByOwnerUserId(userId);
-        
         return success(BeanUtils.toBean(merchantList, AppShopkeeperInfoRespVO.class));
     }
 
@@ -173,9 +170,12 @@ public class AppTakeoutShopkeeperController {
         // 验证店铺归属
         validateShopOwnership(createReqVO.getMerchantId(), userId);
         
-        Long dishId = dishService.createDish(
-                BeanUtils.toBean(createReqVO, cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishSaveReqVO.class));
-        
+        cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishSaveReqVO saveReqVO =
+                BeanUtils.toBean(createReqVO, cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishSaveReqVO.class);
+        if (saveReqVO.getStatus() == null) {
+            saveReqVO.setStatus(1); // 店主创建默认上架
+        }
+        Long dishId = dishService.createDish(saveReqVO);
         return success(dishId);
     }
 
@@ -842,16 +842,7 @@ public class AppTakeoutShopkeeperController {
     // ==================== 私有方法 ====================
 
     private void validateShopOwnership(Long merchantId, Long userId) {
-        MerchantDO merchant = merchantService.getMerchant(merchantId);
-        if (merchant == null) {
-            throw new IllegalArgumentException("店铺不存在");
-        }
-        
-        // TODO: 在MerchantDO中添加ownerUserId字段，或者创建店主关联表
-        // 暂时跳过权限验证，实际项目中需要实现
-        // if (!merchant.getOwnerUserId().equals(userId)) {
-        //     throw new IllegalArgumentException("您没有权限操作此店铺");
-        // }
+        merchantService.validateMerchantOwner(merchantId, userId);
     }
 
     private AppShopkeeperOrderPickupRespVO convertShopkeeperPickupOrder(OrderDO order) {

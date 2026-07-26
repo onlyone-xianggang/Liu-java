@@ -84,6 +84,14 @@ public interface MerchantService {
     List<MerchantDO> getMerchantsByOwnerUserId(Long ownerUserId);
 
     /**
+     * 校验当前会员是否为店铺店主（未绑定时 OWNER 可自动认领）
+     *
+     * @param merchantId 商家ID
+     * @param userId 会员用户ID
+     */
+    void validateMerchantOwner(Long merchantId, Long userId);
+
+    /**
      * 更新商家营业状态
      *
      * @param merchantId 商家ID

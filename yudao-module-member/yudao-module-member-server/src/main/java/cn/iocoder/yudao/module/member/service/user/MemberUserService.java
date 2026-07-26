@@ -187,4 +187,12 @@ public interface MemberUserService {
      */
     boolean updateUserPoint(Long userId, Integer point);
 
+    /**
+     * 更新用户默认取餐点
+     *
+     * @param userId          用户编号
+     * @param deliveryPointId 取餐点编号
+     */
+    void updateUserDeliveryPointId(Long userId, Long deliveryPointId);
+
 }
