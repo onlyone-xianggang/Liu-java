@@ -75,6 +75,9 @@ public interface ErrorCodeConstants {
     ErrorCode LOTTERY_ACTIVITY_TIME_INVALID = new ErrorCode(2_100_010_004, "活动时间范围不正确");
     ErrorCode LOTTERY_ACTIVITY_NOT_ACTIVE = new ErrorCode(2_100_010_005, "抽奖活动未生效或已过期");
     ErrorCode LOTTERY_PRIZE_NOT_ENOUGH = new ErrorCode(2_100_010_006, "奖品库存不足");
+    ErrorCode LOTTERY_PAID_NOT_ENABLED = new ErrorCode(2_100_010_007, "活动未开启付费抽奖");
+    ErrorCode LOTTERY_PAID_ORDER_INVALID = new ErrorCode(2_100_010_008, "付费抽奖支付单无效或未支付");
+    ErrorCode LOTTERY_PAID_ORDER_USED = new ErrorCode(2_100_010_009, "该支付单已用于抽奖");
 
     // ========== 营业时间规则模块 2-100-011-000 ==========
     ErrorCode MERCHANT_SCHEDULE_NOT_EXISTS = new ErrorCode(2_100_011_001, "商家营业时间规则不存在");

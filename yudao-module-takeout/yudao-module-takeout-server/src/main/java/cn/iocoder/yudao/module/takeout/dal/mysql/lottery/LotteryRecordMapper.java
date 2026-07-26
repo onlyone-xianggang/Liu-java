@@ -67,4 +67,11 @@ public interface LotteryRecordMapper extends BaseMapperX<LotteryRecordDO> {
                 .last("LIMIT " + limit));
     }
 
+    default LotteryRecordDO selectByPayOrderId(Long payOrderId) {
+        if (payOrderId == null) {
+            return null;
+        }
+        return selectOne(LotteryRecordDO::getPayOrderId, payOrderId);
+    }
+
 }

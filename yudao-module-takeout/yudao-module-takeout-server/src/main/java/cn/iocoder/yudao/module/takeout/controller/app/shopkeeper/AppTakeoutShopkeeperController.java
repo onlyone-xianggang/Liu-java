@@ -486,6 +486,44 @@ public class AppTakeoutShopkeeperController {
         return success(true);
     }
 
+    // ==================== 关于我们 / 隐私 / 点餐须知 ====================
+
+    @GetMapping("/shop-text/get")
+    @Operation(summary = "获取店铺文案（关于我们/隐私/点餐须知）")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    @Parameter(name = "configKey", description = "about_us / privacy / ordering_tips", required = true)
+    public CommonResult<String> getShopText(@RequestParam("merchantId") Long merchantId,
+                                            @RequestParam("configKey") String configKey) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+        validateShopTextKey(configKey);
+        String content = takeoutConfigService.getConfigValue(merchantId, configKey);
+        return success(content != null ? content : "");
+    }
+
+    @PutMapping("/shop-text/save")
+    @Operation(summary = "保存店铺文案（关于我们/隐私/点餐须知）")
+    public CommonResult<Boolean> saveShopText(@Valid @RequestBody AppShopkeeperShopTextSaveReqVO reqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(reqVO.getMerchantId(), userId);
+        validateShopTextKey(reqVO.getConfigKey());
+
+        TakeoutConfigSaveReqVO configReqVO = new TakeoutConfigSaveReqVO();
+        configReqVO.setMerchantId(reqVO.getMerchantId());
+        configReqVO.setConfigKey(reqVO.getConfigKey());
+        configReqVO.setConfigValue(reqVO.getContent() != null ? reqVO.getContent() : "");
+        configReqVO.setType(98);
+        configReqVO.setStatus(1);
+        takeoutConfigService.saveTakeoutConfigByKey(configReqVO);
+        return success(true);
+    }
+
+    private void validateShopTextKey(String configKey) {
+        if (!"about_us".equals(configKey) && !"privacy".equals(configKey) && !"ordering_tips".equals(configKey)) {
+            throw new IllegalArgumentException("不支持的配置键，仅允许 about_us / privacy / ordering_tips");
+        }
+    }
+
     // ==================== 首页轮播图管理 ====================
 
     @GetMapping("/carousel/list")

@@ -46,6 +46,8 @@ public class LotteryActivityServiceImpl implements LotteryActivityService {
                 .prizeConfig(createReqVO.getPrizeConfig())
                 .dailyFreeCount(createReqVO.getDailyFreeCount())
                 .adRewardCount(createReqVO.getAdRewardCount())
+                .paidLotteryPrice(createReqVO.getPaidLotteryPrice() != null ? createReqVO.getPaidLotteryPrice() : 0)
+                .dailyPaidCount(createReqVO.getDailyPaidCount() != null ? createReqVO.getDailyPaidCount() : 0)
                 .status(createReqVO.getStatus())
                 .build();
         lotteryActivityMapper.insert(lotteryActivity);
@@ -71,6 +73,8 @@ public class LotteryActivityServiceImpl implements LotteryActivityService {
                 .prizeConfig(updateReqVO.getPrizeConfig())
                 .dailyFreeCount(updateReqVO.getDailyFreeCount())
                 .adRewardCount(updateReqVO.getAdRewardCount())
+                .paidLotteryPrice(updateReqVO.getPaidLotteryPrice() != null ? updateReqVO.getPaidLotteryPrice() : 0)
+                .dailyPaidCount(updateReqVO.getDailyPaidCount() != null ? updateReqVO.getDailyPaidCount() : 0)
                 .status(updateReqVO.getStatus())
                 .build();
         lotteryActivityMapper.updateById(updateObj);

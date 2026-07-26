@@ -1,16 +1,23 @@
 package cn.iocoder.yudao.module.takeout.service.lottery;
 
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.pay.api.order.PayOrderApi;
+import cn.iocoder.yudao.module.pay.api.order.dto.PayOrderCreateReqDTO;
+import cn.iocoder.yudao.module.pay.api.order.dto.PayOrderRespDTO;
+import cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum;
 import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryRecordPageReqVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryActivityDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryRecordDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.UserLotteryCountDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.LotteryRecordMapper;
 import cn.iocoder.yudao.module.takeout.dal.mysql.lottery.UserLotteryCountMapper;
+import cn.iocoder.yudao.module.takeout.framework.order.config.TakeoutOrderProperties;
 import cn.iocoder.yudao.module.takeout.service.points.TakeoutPointsService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.addTime;
+import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
 import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.*;
 
 /**
@@ -53,6 +62,12 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     @Resource
     private cn.iocoder.yudao.module.takeout.service.coupon.TakeoutCouponService takeoutCouponService;
 
+    @Resource
+    private PayOrderApi payOrderApi;
+
+    @Resource
+    private TakeoutOrderProperties takeoutOrderProperties;
+
     @Override
     public LotteryRecordDO getLotteryRecord(Long id) {
         return lotteryRecordMapper.selectById(id);
@@ -76,6 +91,12 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public LotteryRecordDO doLottery(Long userId, Long activityId, Integer lotteryType) {
+        return doLottery(userId, activityId, lotteryType, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public LotteryRecordDO doLottery(Long userId, Long activityId, Integer lotteryType, Long payOrderId) {
         // 1. 校验活动是否存在且有效
         LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(activityId);
         if (activity == null) {
@@ -85,8 +106,14 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
             throw exception(LOTTERY_ACTIVITY_NOT_ACTIVE);
         }
 
+        Integer type = lotteryType != null ? lotteryType : 1;
+        // 付费抽奖：必须校验支付单
+        if (type == 3) {
+            validatePaidLotteryPayOrder(userId, activity, payOrderId);
+        }
+
         // 2. 校验用户今日抽奖次数
-        if (!canUserLottery(userId, activityId, lotteryType)) {
+        if (!canUserLottery(userId, activityId, type)) {
             throw exception(LOTTERY_COUNT_LIMIT);
         }
 
@@ -97,7 +124,8 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         LotteryRecordDO lotteryRecord = LotteryRecordDO.builder()
                 .userId(userId)
                 .activityId(activityId)
-                .lotteryType(lotteryType)
+                .lotteryType(type)
+                .payOrderId(type == 3 ? payOrderId : null)
                 .prizeType(prizeResult.getPrizeType())
                 .prizeName(prizeResult.getPrizeName())
                 .prizeValue(prizeResult.getPrizeValue())
@@ -108,12 +136,67 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         lotteryRecordMapper.insert(lotteryRecord);
 
         // 5. 更新用户抽奖次数统计
-        updateUserLotteryCount(userId, activityId, lotteryType);
+        updateUserLotteryCount(userId, activityId, type);
 
-        log.info("[doLottery] 用户 {} 在活动 {} 进行 {} 类型抽奖，结果：{}", 
-                userId, activityId, lotteryType, prizeResult.isWinning() ? "中奖" : "未中奖");
+        log.info("[doLottery] 用户 {} 在活动 {} 进行 {} 类型抽奖，结果：{}",
+                userId, activityId, type, prizeResult.isWinning() ? "中奖" : "未中奖");
 
         return lotteryRecord;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createPaidLotteryPayOrder(Long userId, Long activityId) {
+        LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(activityId);
+        if (activity == null) {
+            throw exception(LOTTERY_ACTIVITY_NOT_EXISTS);
+        }
+        if (!lotteryActivityService.isActivityValid(activity)) {
+            throw exception(LOTTERY_ACTIVITY_NOT_ACTIVE);
+        }
+        Integer price = activity.getPaidLotteryPrice();
+        if (price == null || price <= 0) {
+            throw exception(LOTTERY_PAID_NOT_ENABLED);
+        }
+        if (!canUserLottery(userId, activityId, 3)) {
+            throw exception(LOTTERY_COUNT_LIMIT);
+        }
+        String merchantOrderId = "lottery-" + activityId + "-" + userId + "-" + System.currentTimeMillis();
+        return payOrderApi.createOrder(new PayOrderCreateReqDTO()
+                .setAppKey(takeoutOrderProperties.getPayAppKey())
+                .setUserIp(StrUtil.blankToDefault(getClientIP(), "127.0.0.1"))
+                .setUserId(userId)
+                .setUserType(UserTypeEnum.MEMBER.getValue())
+                .setMerchantOrderId(merchantOrderId)
+                .setSubject(StrUtil.maxLength("付费抽奖-" + activity.getTitle(), PayOrderCreateReqDTO.SUBJECT_MAX_LENGTH))
+                .setBody("付费抽奖")
+                .setPrice(price)
+                .setExpireTime(addTime(takeoutOrderProperties.getPayExpireTime()))).getCheckedData();
+    }
+
+    private void validatePaidLotteryPayOrder(Long userId, LotteryActivityDO activity, Long payOrderId) {
+        Integer price = activity.getPaidLotteryPrice();
+        if (price == null || price <= 0) {
+            throw exception(LOTTERY_PAID_NOT_ENABLED);
+        }
+        if (payOrderId == null) {
+            throw exception(LOTTERY_PAID_ORDER_INVALID);
+        }
+        if (lotteryRecordMapper.selectByPayOrderId(payOrderId) != null) {
+            throw exception(LOTTERY_PAID_ORDER_USED);
+        }
+        PayOrderRespDTO payOrder = payOrderApi.getOrder(payOrderId).getCheckedData();
+        if (payOrder == null || !PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
+            throw exception(LOTTERY_PAID_ORDER_INVALID);
+        }
+        if (payOrder.getPrice() == null || !payOrder.getPrice().equals(price)) {
+            throw exception(LOTTERY_PAID_ORDER_INVALID);
+        }
+        String merchantOrderId = payOrder.getMerchantOrderId();
+        String prefix = "lottery-" + activity.getId() + "-" + userId + "-";
+        if (StrUtil.isBlank(merchantOrderId) || !merchantOrderId.startsWith(prefix)) {
+            throw exception(LOTTERY_PAID_ORDER_INVALID);
+        }
     }
 
     @Override
@@ -180,9 +263,17 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
                 int adCount = userCount != null ? userCount.getAdCount() : 0;
                 Integer adRewardCount = activity.getAdRewardCount();
                 return adRewardCount != null && adCount < adRewardCount;
-            case 3: // 付费抽奖
-                // 付费抽奖通常不限制次数，这里可以根据业务需求调整
-                return true;
+            case 3: // 付费抽奖：必须已开启付费价，且受每日上限约束
+                Integer paidPrice = activity.getPaidLotteryPrice();
+                if (paidPrice == null || paidPrice <= 0) {
+                    return false;
+                }
+                Integer dailyPaidLimit = activity.getDailyPaidCount();
+                if (dailyPaidLimit == null || dailyPaidLimit <= 0) {
+                    return true; // 0=不限制次数，仍需支付单
+                }
+                int paidCount = userCount != null && userCount.getPaidCount() != null ? userCount.getPaidCount() : 0;
+                return paidCount < dailyPaidLimit;
             default:
                 return false;
         }

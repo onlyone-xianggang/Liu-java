@@ -108,18 +108,26 @@ public class AppTakeoutMerchantController {
     public CommonResult<List<AppMerchantRespVO>> getNearbyMerchants(
             @RequestParam("latitude") Double latitude,
             @RequestParam("longitude") Double longitude,
-            @RequestParam(value = "radius", defaultValue = "5") Integer radius) {
+            @RequestParam(value = "radius", defaultValue = "5") Double radius) {
         
-        // TODO: 实现基于地理位置的商家搜索
-        // 这里需要在 MerchantService 中添加基于地理位置的查询方法
-        // 创建一个空的查询条件来获取所有商家
         MerchantPageReqVO pageReqVO = new MerchantPageReqVO();
-        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE); // 不分页，获取所有数据
+        pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<MerchantDO> merchantList = merchantService.getMerchantPage(pageReqVO).getList();
         
         List<AppMerchantRespVO> list = merchantList.stream()
-                .filter(merchant -> merchant.getBusinessStatus() == 1)
-                .map(this::buildMerchantRespVO)
+                .filter(merchant -> merchant.getBusinessStatus() != null && merchant.getBusinessStatus() == 1)
+                .filter(merchant -> merchant.getLatitude() != null && merchant.getLongitude() != null)
+                .map(merchant -> {
+                    AppMerchantRespVO vo = buildMerchantRespVO(merchant);
+                    double distance = calculateDistance(
+                            latitude, longitude,
+                            merchant.getLatitude().doubleValue(),
+                            merchant.getLongitude().doubleValue());
+                    vo.setDistance(distance);
+                    return vo;
+                })
+                .filter(vo -> vo.getDistance() != null && vo.getDistance() <= radius)
+                .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .toList();
         
         return success(list);
@@ -142,6 +150,18 @@ public class AppTakeoutMerchantController {
                 dishService.getRecommendedDishList(merchant.getId(), 999).size());
         
         return respVO;
+    }
+
+    /** Haversine 距离（公里） */
+    private double calculateDistance(double lat1, double lon1, double lat2, double lon2) {
+        final int R = 6371;
+        double latDistance = Math.toRadians(lat2 - lat1);
+        double lonDistance = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(latDistance / 2) * Math.sin(latDistance / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
     }
 
 }

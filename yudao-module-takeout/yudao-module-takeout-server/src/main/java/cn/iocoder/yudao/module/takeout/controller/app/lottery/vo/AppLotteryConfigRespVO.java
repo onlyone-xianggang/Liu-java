@@ -34,6 +34,9 @@ public class AppLotteryConfigRespVO {
     @Schema(description = "每日总次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer totalChances;
 
+    @Schema(description = "付费抽奖单价（分，0=未开启）", example = "100")
+    private Integer paidLotteryPrice;
+
     @Schema(description = "下次免费时间", example = "2025-01-01T00:00:00")
     private LocalDateTime nextFreeTime;
 

@@ -65,6 +65,14 @@ public class LotteryActivityDO extends BaseDO {
      */
     private Integer adRewardCount;
     /**
+     * 付费抽奖单价（分，0=未开启）
+     */
+    private Integer paidLotteryPrice;
+    /**
+     * 每日付费抽奖次数上限（0=不限制，仍需校验支付）
+     */
+    private Integer dailyPaidCount;
+    /**
      * 活动状态（0禁用/1启用/2过期）
      */
     private Integer status;

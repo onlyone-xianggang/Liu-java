@@ -44,6 +44,10 @@ public class LotteryRecordDO extends BaseDO {
      */
     private Integer lotteryType;
     /**
+     * 付费抽奖支付单ID
+     */
+    private Long payOrderId;
+    /**
      * 奖品类型
      */
     private String prizeType;

@@ -38,6 +38,12 @@ public class LotteryActivityRespVO {
     @Schema(description = "观看广告奖励次数", example = "1")
     private Integer adRewardCount;
 
+    @Schema(description = "付费抽奖单价（分，0=未开启）", example = "100")
+    private Integer paidLotteryPrice;
+
+    @Schema(description = "每日付费抽奖次数上限（0=不限制）", example = "10")
+    private Integer dailyPaidCount;
+
     @Schema(description = "活动状态（0禁用/1启用/2过期）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 

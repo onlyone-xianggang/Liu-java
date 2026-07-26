@@ -58,6 +58,18 @@ public interface LotteryRecordService {
     LotteryRecordDO doLottery(Long userId, Long activityId, Integer lotteryType);
 
     /**
+     * 执行抽奖（付费抽奖需传 payOrderId）
+     */
+    LotteryRecordDO doLottery(Long userId, Long activityId, Integer lotteryType, Long payOrderId);
+
+    /**
+     * 创建付费抽奖支付单
+     *
+     * @return 支付单编号
+     */
+    Long createPaidLotteryPayOrder(Long userId, Long activityId);
+
+    /**
      * 领取奖品
      *
      * @param recordId 抽奖记录ID
