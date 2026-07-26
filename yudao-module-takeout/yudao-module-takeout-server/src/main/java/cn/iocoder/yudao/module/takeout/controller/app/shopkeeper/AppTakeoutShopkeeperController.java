@@ -132,9 +132,20 @@ public class AppTakeoutShopkeeperController {
         
         // 验证店铺归属
         validateShopOwnership(updateReqVO.getId(), userId);
-        
-        merchantService.updateMerchant(
-                BeanUtils.toBean(updateReqVO, cn.iocoder.yudao.module.takeout.controller.admin.merchant.vo.MerchantSaveReqVO.class));
+
+        MerchantDO existing = merchantService.getMerchant(updateReqVO.getId());
+        cn.iocoder.yudao.module.takeout.controller.admin.merchant.vo.MerchantSaveReqVO saveReqVO =
+                BeanUtils.toBean(updateReqVO, cn.iocoder.yudao.module.takeout.controller.admin.merchant.vo.MerchantSaveReqVO.class);
+        // MerchantSaveReqVO 对 licenseUrl/businessStatus 有强制校验，未传时沿用原值
+        if (existing != null) {
+            if (saveReqVO.getLicenseUrl() == null || saveReqVO.getLicenseUrl().isBlank()) {
+                saveReqVO.setLicenseUrl(existing.getLicenseUrl());
+            }
+            if (saveReqVO.getBusinessStatus() == null) {
+                saveReqVO.setBusinessStatus(existing.getBusinessStatus());
+            }
+        }
+        merchantService.updateMerchant(saveReqVO);
         
         return success(true);
     }
