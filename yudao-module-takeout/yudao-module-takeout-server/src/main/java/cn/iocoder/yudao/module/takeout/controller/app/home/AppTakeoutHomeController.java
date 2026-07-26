@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
@@ -65,70 +66,88 @@ public class AppTakeoutHomeController {
 
     @GetMapping("/data")
     @Operation(summary = "获取首页数据")
-    public CommonResult<AppHomeDataRespVO> getHomeData() {
+    @Parameter(name = "merchantId", description = "商家ID，未传时默认 1（单商家模式）", example = "1")
+    public CommonResult<AppHomeDataRespVO> getHomeData(
+            @RequestParam(value = "merchantId", required = false) Long merchantId) {
+        Long mid = resolveMerchantId(merchantId);
         AppHomeDataRespVO respVO = new AppHomeDataRespVO();
         
         // 获取轮播图
-        respVO.setImgList(getCarouselImages());
+        respVO.setImgList(getCarouselImages(mid));
         
         // 获取通知
-        respVO.setNotice(getLatestNotice());
+        respVO.setNotice(getLatestNotice(mid));
         
         // 获取精选菜系
-        respVO.setSelectedCuisineList(getSelectedCuisinesInternal());
+        respVO.setSelectedCuisineList(getSelectedCuisinesInternal(mid));
         
         // 获取今日推荐
-        respVO.setRecommendationList(getTodayRecommendations());
+        respVO.setRecommendationList(getTodayRecommendations(mid));
 
         // 每日食材（仅今日创建）
-        respVO.setIngredientList(getTodayIngredients());
+        respVO.setIngredientList(getTodayIngredients(mid));
         
         return success(respVO);
     }
 
     @GetMapping("/ingredients")
     @Operation(summary = "获取今日食材（仅今日创建）")
-    public CommonResult<List<AppHomeIngredientRespVO>> getIngredients() {
-        return success(getTodayIngredients());
+    @Parameter(name = "merchantId", description = "商家ID", example = "1")
+    public CommonResult<List<AppHomeIngredientRespVO>> getIngredients(
+            @RequestParam(value = "merchantId", required = false) Long merchantId) {
+        return success(getTodayIngredients(resolveMerchantId(merchantId)));
     }
 
     @GetMapping("/carousel")
     @Operation(summary = "获取轮播图列表")
-    public CommonResult<List<String>> getCarousel() {
-        List<String> carouselList = getCarouselImages();
+    @Parameter(name = "merchantId", description = "商家ID", example = "1")
+    public CommonResult<List<String>> getCarousel(
+            @RequestParam(value = "merchantId", required = false) Long merchantId) {
+        List<String> carouselList = getCarouselImages(resolveMerchantId(merchantId));
         return success(carouselList);
     }
 
     @GetMapping("/notice")
     @Operation(summary = "获取最新通知")
-    public CommonResult<String> getNotice() {
-        String notice = getLatestNotice();
+    @Parameter(name = "merchantId", description = "商家ID", example = "1")
+    public CommonResult<String> getNotice(
+            @RequestParam(value = "merchantId", required = false) Long merchantId) {
+        String notice = getLatestNotice(resolveMerchantId(merchantId));
         return success(notice);
     }
 
     @GetMapping("/selected-cuisines")
     @Operation(summary = "获取精选菜系")
-    public CommonResult<List<AppSelectedCuisineRespVO>> getSelectedCuisines() {
-        List<AppSelectedCuisineRespVO> cuisineList = getSelectedCuisinesInternal();
+    @Parameter(name = "merchantId", description = "商家ID", example = "1")
+    public CommonResult<List<AppSelectedCuisineRespVO>> getSelectedCuisines(
+            @RequestParam(value = "merchantId", required = false) Long merchantId) {
+        List<AppSelectedCuisineRespVO> cuisineList = getSelectedCuisinesInternal(resolveMerchantId(merchantId));
         return success(cuisineList);
     }
 
     @GetMapping("/recommendations")
     @Operation(summary = "获取今日推荐")
-    public CommonResult<List<AppRecommendationRespVO>> getRecommendations() {
-        List<AppRecommendationRespVO> recommendationList = getTodayRecommendations();
+    @Parameter(name = "merchantId", description = "商家ID", example = "1")
+    public CommonResult<List<AppRecommendationRespVO>> getRecommendations(
+            @RequestParam(value = "merchantId", required = false) Long merchantId) {
+        List<AppRecommendationRespVO> recommendationList = getTodayRecommendations(resolveMerchantId(merchantId));
         return success(recommendationList);
     }
 
     // ==================== 私有方法 ====================
 
+    private Long resolveMerchantId(Long merchantId) {
+        return merchantId != null && merchantId > 0 ? merchantId : DEFAULT_MERCHANT_ID;
+    }
+
     /**
      * 获取轮播图
      */
-    private List<String> getCarouselImages() {
+    private List<String> getCarouselImages(Long merchantId) {
         try {
-            log.info("开始获取轮播图配置");
-            List<HomepageConfigDO> configList = homepageConfigService.getHomepageConfigListByType("CAROUSEL");
+            log.info("开始获取轮播图配置, merchantId={}", merchantId);
+            List<HomepageConfigDO> configList =
+                    homepageConfigService.getHomepageConfigListByMerchantAndType(merchantId, 1);
             log.info("查询到配置数量: {}", configList != null ? configList.size() : 0);
             
             if (configList != null && !configList.isEmpty()) {
@@ -177,10 +196,10 @@ public class AppTakeoutHomeController {
     /**
      * 获取最新通知
      */
-    private String getLatestNotice() {
+    private String getLatestNotice(Long merchantId) {
         try {
-            // 实现获取最新公告的方法
-            List<MerchantAnnouncementDO> announcementList = merchantAnnouncementService.getLatestActiveAnnouncements(1);
+            List<MerchantAnnouncementDO> announcementList =
+                    merchantAnnouncementService.getMerchantAnnouncementListByMerchantId(merchantId);
             if (announcementList != null && !announcementList.isEmpty()) {
                 MerchantAnnouncementDO latestAnnouncement = announcementList.get(0);
                 return latestAnnouncement.getTitle() + " - " + latestAnnouncement.getContent();
@@ -196,10 +215,10 @@ public class AppTakeoutHomeController {
     /**
      * 获取精选菜系（内部方法）— 优先读本店 homepage_config type=2
      */
-    private List<AppSelectedCuisineRespVO> getSelectedCuisinesInternal() {
+    private List<AppSelectedCuisineRespVO> getSelectedCuisinesInternal(Long merchantId) {
         try {
             List<HomepageConfigDO> configList =
-                    homepageConfigService.getHomepageConfigListByMerchantAndType(DEFAULT_MERCHANT_ID, 2);
+                    homepageConfigService.getHomepageConfigListByMerchantAndType(merchantId, 2);
             if (configList != null && !configList.isEmpty()) {
                 List<AppSelectedCuisineRespVO> cuisineList = configList.stream()
                         .map(this::parseSelectedCuisineFromConfig)
@@ -211,7 +230,7 @@ public class AppTakeoutHomeController {
             }
 
             List<MerchantCuisineDO> merchantCuisineList =
-                    merchantCuisineService.getMerchantCuisineListByMerchantId(DEFAULT_MERCHANT_ID);
+                    merchantCuisineService.getMerchantCuisineListByMerchantId(merchantId);
             if (merchantCuisineList != null && !merchantCuisineList.isEmpty()) {
                 return merchantCuisineList.stream()
                         .filter(cuisine -> cuisine.getStatus() == null || cuisine.getStatus() == 1)
@@ -251,9 +270,9 @@ public class AppTakeoutHomeController {
     /**
      * 获取今日食材（仅今日创建且启用）
      */
-    private List<AppHomeIngredientRespVO> getTodayIngredients() {
+    private List<AppHomeIngredientRespVO> getTodayIngredients(Long merchantId) {
         try {
-            List<IngredientDO> list = ingredientService.getTodayIngredientList(DEFAULT_MERCHANT_ID);
+            List<IngredientDO> list = ingredientService.getTodayIngredientList(merchantId);
             return BeanUtils.toBean(list, AppHomeIngredientRespVO.class);
         } catch (Exception e) {
             log.error("获取今日食材失败", e);
@@ -264,10 +283,10 @@ public class AppTakeoutHomeController {
     /**
      * 获取今日推荐 — 优先读本店 homepage_config type=3，否则推荐菜
      */
-    private List<AppRecommendationRespVO> getTodayRecommendations() {
+    private List<AppRecommendationRespVO> getTodayRecommendations(Long merchantId) {
         try {
             List<HomepageConfigDO> productConfigs =
-                    homepageConfigService.getHomepageConfigListByMerchantAndType(DEFAULT_MERCHANT_ID, 3);
+                    homepageConfigService.getHomepageConfigListByMerchantAndType(merchantId, 3);
             if (productConfigs != null && !productConfigs.isEmpty()) {
                 List<AppRecommendationRespVO> fromConfig = productConfigs.stream()
                         .map(this::parseRecommendationFromConfig)
@@ -278,9 +297,9 @@ public class AppTakeoutHomeController {
                 }
             }
 
-            List<DishDO> dishList = dishService.getRecommendedDishes(3);
+            List<DishDO> dishList = dishService.getRecommendedDishList(merchantId, 3);
             Map<Long, String> cuisineNameMap = merchantCuisineService
-                    .getMerchantCuisineListByMerchantId(DEFAULT_MERCHANT_ID)
+                    .getMerchantCuisineListByMerchantId(merchantId)
                     .stream()
                     .collect(Collectors.toMap(MerchantCuisineDO::getId, MerchantCuisineDO::getName, (a, b) -> a));
             return dishList.stream()
