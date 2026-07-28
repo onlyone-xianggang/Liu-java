@@ -24,8 +24,8 @@ public class TakeoutOrderProperties {
     @NotNull(message = "支付超时时间不能为空")
     private Duration payExpireTime = Duration.ofMinutes(30);
 
-    /** 订单完成赠送积分：每实付 1 元赠送积分数，默认 1 */
-    private Integer pointGivePerYuan = 1;
+    /** 订单完成赠送积分：每实付多少元赠 1 分，默认 10（即每满 10 元 1 积分） */
+    private Integer pointGiveEveryYuan = 10;
 
     /** 取餐点默认搜索半径（公里） */
     private Double deliveryPointDefaultRadiusKm = 5.0;

@@ -139,13 +139,11 @@ public class TakeoutPointsServiceImpl implements TakeoutPointsService {
         if (pointsLogMapper.selectByOrderIdAndSource(order.getId(), SOURCE_ORDER_COMPLETE) != null) {
             return;
         }
-        MemberConfigRespDTO config = memberConfigApi.getConfig().getCheckedData();
-        int givePerYuan = takeoutOrderProperties.getPointGivePerYuan() != null
-                ? takeoutOrderProperties.getPointGivePerYuan() : 1;
-        if (config != null && config.getPointTradeGivePoint() != null && config.getPointTradeGivePoint() > 0) {
-            givePerYuan = config.getPointTradeGivePoint();
-        }
-        int points = order.getTotalAmount() / 100 * givePerYuan;
+        // 每满 N 元（默认 10）赠 1 积分；不使用会员全局「每元赠分」以免变回每元 1 分
+        int everyYuan = takeoutOrderProperties.getPointGiveEveryYuan() != null
+                && takeoutOrderProperties.getPointGiveEveryYuan() > 0
+                ? takeoutOrderProperties.getPointGiveEveryYuan() : 10;
+        int points = order.getTotalAmount() / (everyYuan * 100);
         if (points <= 0) {
             return;
         }

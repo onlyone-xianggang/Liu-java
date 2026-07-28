@@ -45,11 +45,11 @@ public class UserLotteryCountDO extends BaseDO {
      */
     private Integer freeCount;
     /**
-     * 广告奖励次数
+     * 广告奖励次数（语义：今日通过看广告已获得的抽奖机会数，非已抽次数）
      */
     private Integer adCount;
     /**
-     * 付费抽奖次数
+     * 付费抽奖次数（已禁用付费抽奖，字段保留兼容）
      */
     private Integer paidCount;
 

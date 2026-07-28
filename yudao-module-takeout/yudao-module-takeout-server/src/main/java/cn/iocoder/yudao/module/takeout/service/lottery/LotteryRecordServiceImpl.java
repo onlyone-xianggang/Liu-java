@@ -107,7 +107,10 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         }
 
         Integer type = lotteryType != null ? lotteryType : 1;
-        // 付费抽奖：必须校验支付单
+        if (type == 3) {
+            throw exception(LOTTERY_PAID_DISABLED);
+        }
+        // 付费抽奖已禁用；保留分支仅为兼容旧入参
         if (type == 3) {
             validatePaidLotteryPayOrder(userId, activity, payOrderId);
         }
@@ -147,6 +150,13 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createPaidLotteryPayOrder(Long userId, Long activityId) {
+        // 合规：禁止付费抽奖
+        throw exception(LOTTERY_PAID_DISABLED);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Integer> grantAdLotteryChance(Long userId, Long activityId) {
         LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(activityId);
         if (activity == null) {
             throw exception(LOTTERY_ACTIVITY_NOT_EXISTS);
@@ -154,49 +164,43 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         if (!lotteryActivityService.isActivityValid(activity)) {
             throw exception(LOTTERY_ACTIVITY_NOT_ACTIVE);
         }
-        Integer price = activity.getPaidLotteryPrice();
-        if (price == null || price <= 0) {
-            throw exception(LOTTERY_PAID_NOT_ENABLED);
+        LocalDate today = LocalDate.now();
+        UserLotteryCountDO userCount = userLotteryCountMapper.selectByUserIdAndActivityIdAndDate(
+                userId, activityId, today);
+        int granted = userCount != null && userCount.getAdCount() != null ? userCount.getAdCount() : 0;
+        if (granted >= DAILY_AD_GRANT_CAP) {
+            throw exception(LOTTERY_AD_CHANCE_LIMIT);
         }
-        if (!canUserLottery(userId, activityId, 3)) {
-            throw exception(LOTTERY_COUNT_LIMIT);
+        if (userCount == null) {
+            userCount = UserLotteryCountDO.builder()
+                    .userId(userId)
+                    .activityId(activityId)
+                    .lotteryDate(today)
+                    .freeCount(0)
+                    .adCount(1)
+                    .paidCount(0)
+                    .build();
+            userLotteryCountMapper.insert(userCount);
+            granted = 1;
+        } else {
+            granted = granted + 1;
+            UserLotteryCountDO updateObj = UserLotteryCountDO.builder()
+                    .id(userCount.getId())
+                    .adCount(granted)
+                    .build();
+            userLotteryCountMapper.updateById(updateObj);
         }
-        String merchantOrderId = "lottery-" + activityId + "-" + userId + "-" + System.currentTimeMillis();
-        return payOrderApi.createOrder(new PayOrderCreateReqDTO()
-                .setAppKey(takeoutOrderProperties.getPayAppKey())
-                .setUserIp(StrUtil.blankToDefault(getClientIP(), "127.0.0.1"))
-                .setUserId(userId)
-                .setUserType(UserTypeEnum.MEMBER.getValue())
-                .setMerchantOrderId(merchantOrderId)
-                .setSubject(StrUtil.maxLength("付费抽奖-" + activity.getTitle(), PayOrderCreateReqDTO.SUBJECT_MAX_LENGTH))
-                .setBody("付费抽奖")
-                .setPrice(price)
-                .setExpireTime(addTime(takeoutOrderProperties.getPayExpireTime()))).getCheckedData();
+        int usedAd = countTodayDrawsByType(userId, activityId, 2);
+        Map<String, Integer> result = new java.util.HashMap<>();
+        result.put("adGranted", granted);
+        result.put("adRemainingGrant", DAILY_AD_GRANT_CAP - granted);
+        result.put("adRemainingDraw", Math.max(0, granted - usedAd));
+        result.put("adDailyLimit", DAILY_AD_GRANT_CAP);
+        return result;
     }
 
     private void validatePaidLotteryPayOrder(Long userId, LotteryActivityDO activity, Long payOrderId) {
-        Integer price = activity.getPaidLotteryPrice();
-        if (price == null || price <= 0) {
-            throw exception(LOTTERY_PAID_NOT_ENABLED);
-        }
-        if (payOrderId == null) {
-            throw exception(LOTTERY_PAID_ORDER_INVALID);
-        }
-        if (lotteryRecordMapper.selectByPayOrderId(payOrderId) != null) {
-            throw exception(LOTTERY_PAID_ORDER_USED);
-        }
-        PayOrderRespDTO payOrder = payOrderApi.getOrder(payOrderId).getCheckedData();
-        if (payOrder == null || !PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
-            throw exception(LOTTERY_PAID_ORDER_INVALID);
-        }
-        if (payOrder.getPrice() == null || !payOrder.getPrice().equals(price)) {
-            throw exception(LOTTERY_PAID_ORDER_INVALID);
-        }
-        String merchantOrderId = payOrder.getMerchantOrderId();
-        String prefix = "lottery-" + activity.getId() + "-" + userId + "-";
-        if (StrUtil.isBlank(merchantOrderId) || !merchantOrderId.startsWith(prefix)) {
-            throw exception(LOTTERY_PAID_ORDER_INVALID);
-        }
+        throw exception(LOTTERY_PAID_DISABLED);
     }
 
     @Override
@@ -243,40 +247,36 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     @Override
     public boolean canUserLottery(Long userId, Long activityId, Integer lotteryType) {
         LocalDate today = LocalDate.now();
-        
-        // 获取用户今日抽奖次数统计
         UserLotteryCountDO userCount = userLotteryCountMapper.selectByUserIdAndActivityIdAndDate(
                 userId, activityId, today);
-        
-        // 获取活动配置
         LotteryActivityDO activity = lotteryActivityService.getLotteryActivity(activityId);
         if (activity == null) {
             return false;
         }
 
-        // 根据抽奖类型判断是否还有次数
         switch (lotteryType) {
-            case 1: // 免费抽奖
-                int freeCount = userCount != null ? userCount.getFreeCount() : 0;
-                return freeCount < activity.getDailyFreeCount();
-            case 2: // 广告奖励
-                int adCount = userCount != null ? userCount.getAdCount() : 0;
-                Integer adRewardCount = activity.getAdRewardCount();
-                return adRewardCount != null && adCount < adRewardCount;
-            case 3: // 付费抽奖：必须已开启付费价，且受每日上限约束
-                Integer paidPrice = activity.getPaidLotteryPrice();
-                if (paidPrice == null || paidPrice <= 0) {
+            case 1: // 免费：每日固定 1 次
+                int freeCount = userCount != null && userCount.getFreeCount() != null ? userCount.getFreeCount() : 0;
+                return freeCount < DAILY_FREE_CAP;
+            case 2: // 广告：需先看广告获得次数；adCount=今日已获得；已用=当日 type=2 抽奖次数
+                int granted = userCount != null && userCount.getAdCount() != null ? userCount.getAdCount() : 0;
+                if (granted <= 0) {
                     return false;
                 }
-                Integer dailyPaidLimit = activity.getDailyPaidCount();
-                if (dailyPaidLimit == null || dailyPaidLimit <= 0) {
-                    return true; // 0=不限制次数，仍需支付单
-                }
-                int paidCount = userCount != null && userCount.getPaidCount() != null ? userCount.getPaidCount() : 0;
-                return paidCount < dailyPaidLimit;
+                int usedAd = countTodayDrawsByType(userId, activityId, 2);
+                return usedAd < granted && granted <= DAILY_AD_GRANT_CAP;
+            case 3: // 付费抽奖已禁用
+                return false;
             default:
                 return false;
         }
+    }
+
+    private int countTodayDrawsByType(Long userId, Long activityId, Integer lotteryType) {
+        LocalDateTime start = LocalDate.now().atStartOfDay();
+        LocalDateTime end = LocalDate.now().atTime(LocalTime.MAX);
+        Long cnt = lotteryRecordMapper.countTodayLotteriesByType(userId, activityId, lotteryType, start, end);
+        return cnt != null ? cnt.intValue() : 0;
     }
 
     @Override
@@ -414,13 +414,13 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
                 userId, activityId, today);
         
         if (userCount == null) {
-            // 创建新记录
+            // 创建新记录；type=2 不应走到这里（应先 watch-ad），兜底不写 adCount
             userCount = UserLotteryCountDO.builder()
                     .userId(userId)
                     .activityId(activityId)
                     .lotteryDate(today)
                     .freeCount(lotteryType == 1 ? 1 : 0)
-                    .adCount(lotteryType == 2 ? 1 : 0)
+                    .adCount(0)
                     .paidCount(lotteryType == 3 ? 1 : 0)
                     .build();
             userLotteryCountMapper.insert(userCount);
@@ -432,17 +432,18 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
             
             switch (lotteryType) {
                 case 1:
-                    updateObj.setFreeCount(userCount.getFreeCount() + 1);
+                    updateObj.setFreeCount((userCount.getFreeCount() != null ? userCount.getFreeCount() : 0) + 1);
                     break;
                 case 2:
-                    updateObj.setAdCount(userCount.getAdCount() + 1);
+                    // adCount 表示「看广告已获得次数」，抽奖消耗不增加 adCount
                     break;
                 case 3:
-                    updateObj.setPaidCount(userCount.getPaidCount() + 1);
+                    updateObj.setPaidCount((userCount.getPaidCount() != null ? userCount.getPaidCount() : 0) + 1);
                     break;
             }
-            
-            userLotteryCountMapper.updateById(updateObj);
+            if (lotteryType != 2) {
+                userLotteryCountMapper.updateById(updateObj);
+            }
         }
     }
 

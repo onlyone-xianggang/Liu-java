@@ -18,7 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.COUPON_RECEIVE_ONLY_LOTTERY;
 
 @Tag(name = "用户 App - 外卖优惠券")
 @RestController
@@ -38,10 +40,12 @@ public class AppTakeoutCouponController {
     }
 
     @PostMapping("/template/receive")
-    @Operation(summary = "领取优惠券")
+    @Operation(summary = "领取优惠券（已关闭：仅抽奖可获得）")
     @Parameter(name = "templateId", description = "优惠券模板ID", required = true, example = "1024")
+    @Deprecated
     public CommonResult<Boolean> receiveCoupon(@RequestParam("templateId") Long templateId) {
-        return success(takeoutCouponService.receiveCoupon(getLoginUserId(), templateId));
+        // 顾客主动领券已关闭；券仅能通过抽奖中奖发放（内部仍调 TakeoutCouponService#receiveCoupon）
+        throw exception(COUPON_RECEIVE_ONLY_LOTTERY);
     }
 
     @GetMapping("/my/page")

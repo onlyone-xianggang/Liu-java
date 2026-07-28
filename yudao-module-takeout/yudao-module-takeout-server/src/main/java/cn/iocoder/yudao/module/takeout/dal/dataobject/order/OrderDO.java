@@ -180,4 +180,36 @@ public class OrderDO extends BaseDO {
      */
     private BigDecimal userRating;
 
+    // ========== 外卖打印平台预留（对接由外部完成） ==========
+
+    /**
+     * 打印状态（0未推送/1已推送/2成功/3失败）
+     */
+    private Integer printStatus;
+
+    /**
+     * 打印平台标识
+     */
+    private String printPlatform;
+
+    /**
+     * 外部打印单据号
+     */
+    private String printTicketNo;
+
+    /**
+     * 出单内容快照/扩展（JSON 文本，对接方写入）
+     */
+    private String printContent;
+
+    /**
+     * 打印时间
+     */
+    private LocalDateTime printTime;
+
+    /**
+     * 打印失败原因
+     */
+    private String printErrorMsg;
+
 }

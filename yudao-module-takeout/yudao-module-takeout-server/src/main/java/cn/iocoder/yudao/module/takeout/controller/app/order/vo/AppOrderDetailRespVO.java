@@ -138,6 +138,27 @@ public class AppOrderDetailRespVO {
     @Schema(description = "商品清单")
     private List<OrderItemDetail> items;
 
+    @Schema(description = "用户评分", example = "4.5")
+    private java.math.BigDecimal userRating;
+
+    // ========== 打印预留（只读，对接方写入） ==========
+
+    @Schema(description = "打印状态（0未推送/1已推送/2成功/3失败）", example = "0")
+    private Integer printStatus;
+
+    @Schema(description = "打印平台标识", example = "feie")
+    private String printPlatform;
+
+    @Schema(description = "外部打印单据号")
+    private String printTicketNo;
+
+    @Schema(description = "打印时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime printTime;
+
+    @Schema(description = "打印失败原因")
+    private String printErrorMsg;
+
     @Schema(description = "订单商品详情")
     @Data
     public static class OrderItemDetail {

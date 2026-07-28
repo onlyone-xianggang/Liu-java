@@ -60,6 +60,15 @@ public interface LotteryRecordMapper extends BaseMapperX<LotteryRecordDO> {
                 .between(LotteryRecordDO::getCreateTime, startOfDay, endOfDay));
     }
 
+    default Long countTodayLotteriesByType(Long userId, Long activityId, Integer lotteryType,
+                                           LocalDateTime startOfDay, LocalDateTime endOfDay) {
+        return selectCount(new LambdaQueryWrapperX<LotteryRecordDO>()
+                .eq(LotteryRecordDO::getUserId, userId)
+                .eq(LotteryRecordDO::getActivityId, activityId)
+                .eq(LotteryRecordDO::getLotteryType, lotteryType)
+                .between(LotteryRecordDO::getCreateTime, startOfDay, endOfDay));
+    }
+
     default List<LotteryRecordDO> selectRecentWinners(int limit) {
         return selectList(new LambdaQueryWrapperX<LotteryRecordDO>()
                 .eq(LotteryRecordDO::getIsWinning, 1)

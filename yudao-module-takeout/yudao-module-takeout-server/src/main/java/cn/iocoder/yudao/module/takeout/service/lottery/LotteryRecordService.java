@@ -13,6 +13,11 @@ import java.util.List;
  */
 public interface LotteryRecordService {
 
+    /** App 端强制：每日免费抽奖次数 */
+    int DAILY_FREE_CAP = 1;
+    /** App 端强制：每日广告获取抽奖机会上限 */
+    int DAILY_AD_GRANT_CAP = 10;
+
     /**
      * 获得用户抽奖记录
      *
@@ -63,11 +68,18 @@ public interface LotteryRecordService {
     LotteryRecordDO doLottery(Long userId, Long activityId, Integer lotteryType, Long payOrderId);
 
     /**
-     * 创建付费抽奖支付单
+     * 创建付费抽奖支付单（已禁用）
      *
      * @return 支付单编号
      */
     Long createPaidLotteryPayOrder(Long userId, Long activityId);
+
+    /**
+     * 观看广告获取一次抽奖机会（每日上限 10 次）
+     *
+     * @return 今日广告已获得次数、剩余可获得次数、剩余可抽次数
+     */
+    java.util.Map<String, Integer> grantAdLotteryChance(Long userId, Long activityId);
 
     /**
      * 领取奖品

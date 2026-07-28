@@ -71,8 +71,8 @@ public class AppTakeoutLotteryController {
             }
 
             // 未登录用户可浏览活动与奖项，剩余次数按未使用展示
-            int todayCount = userId != null ? getTodayDrawCount(userId) : 0;
-            int remainingChances = Math.max(0, activity.getDailyFreeCount() - todayCount);
+            int todayFreeUsed = userId != null ? getTodayFreeUsed(userId, activity.getId()) : 0;
+            int remainingChances = Math.max(0, LotteryRecordService.DAILY_FREE_CAP - todayFreeUsed);
             
             // 构建奖项列表
             List<AppLotteryConfigRespVO.LotteryAward> awards = activity.getPrizeConfig().stream()
@@ -88,8 +88,8 @@ public class AppTakeoutLotteryController {
                     .awards(awards)
                     .rules(rules)
                     .remainingChances(remainingChances)
-                    .totalChances(activity.getDailyFreeCount())
-                    .paidLotteryPrice(activity.getPaidLotteryPrice() != null ? activity.getPaidLotteryPrice() : 0)
+                    .totalChances(LotteryRecordService.DAILY_FREE_CAP)
+                    .paidLotteryPrice(0)
                     .nextFreeTime(userId != null ? calculateNextFreeTime(userId, activity) : null)
                     .status(activity.getStatus())
                     .build();
@@ -133,8 +133,7 @@ public class AppTakeoutLotteryController {
             }
 
             int remainingChances = Math.max(0,
-                    (activity.getDailyFreeCount() != null ? activity.getDailyFreeCount() : 0)
-                            - getTodayDrawCount(userId, activity.getId()));
+                    LotteryRecordService.DAILY_FREE_CAP - getTodayFreeUsed(userId, activity.getId()));
 
             // 构建返回结果
             AppLotteryResultRespVO result = new AppLotteryResultRespVO();
@@ -163,10 +162,26 @@ public class AppTakeoutLotteryController {
     }
 
     @PostMapping("/create-pay-order")
-    @Operation(summary = "创建付费抽奖支付单")
+    @Operation(summary = "创建付费抽奖支付单（已禁用）")
     @Parameter(name = "activityId", description = "活动ID", required = true)
+    @Deprecated
     public CommonResult<Long> createPaidLotteryPayOrder(@RequestParam("activityId") Long activityId) {
         return success(lotteryRecordService.createPaidLotteryPayOrder(getLoginUserId(), activityId));
+    }
+
+    @PostMapping("/watch-ad-chance")
+    @Operation(summary = "观看广告获取抽奖机会（每日上限10次）")
+    @Parameter(name = "activityId", description = "活动ID，可空则取当前活动", example = "1")
+    public CommonResult<java.util.Map<String, Integer>> watchAdForChance(
+            @RequestParam(value = "activityId", required = false) Long activityId) {
+        Long userId = getLoginUserId();
+        LotteryActivityDO activity = activityId != null
+                ? lotteryActivityService.getLotteryActivity(activityId)
+                : getActiveActivity();
+        if (activity == null) {
+            return success(createNoActivityAdResult());
+        }
+        return success(lotteryRecordService.grantAdLotteryChance(userId, activity.getId()));
     }
 
     @GetMapping("/rules")
@@ -182,7 +197,8 @@ public class AppTakeoutLotteryController {
             AppLotteryRulesRespVO rules = new AppLotteryRulesRespVO();
             rules.setActivityName(activity.getTitle());
             rules.setRulesText(activity.getDescription());
-            rules.setDailyFreeCount(activity.getDailyFreeCount());
+            rules.setDailyFreeCount(LotteryRecordService.DAILY_FREE_CAP);
+            rules.setAdRewardCount(LotteryRecordService.DAILY_AD_GRANT_CAP);
             
             return success(rules);
             
@@ -232,21 +248,22 @@ public class AppTakeoutLotteryController {
     }
 
     @GetMapping("/today-count")
-    @Operation(summary = "获得今日免费抽奖次数")
+    @Operation(summary = "获得今日剩余免费抽奖次数")
     public CommonResult<Integer> getTodayLotteryCount() {
         Long userId = getLoginUserId();
         
         try {
-            int todayCount = getTodayDrawCount(userId);
             LotteryActivityDO activity = getActiveActivity();
-            int dailyFree = activity != null && activity.getDailyFreeCount() != null ? activity.getDailyFreeCount() : 1;
-            int remainingCount = Math.max(0, dailyFree - todayCount);
-            
+            if (activity == null) {
+                return success(0);
+            }
+            int todayFreeUsed = getTodayFreeUsed(userId, activity.getId());
+            int remainingCount = Math.max(0, LotteryRecordService.DAILY_FREE_CAP - todayFreeUsed);
             return success(remainingCount);
             
         } catch (Exception e) {
             log.error("获取今日抽奖次数失败，用户ID: {}", userId, e);
-            return success(3); // 返回默认值
+            return success(0);
         }
     }
 
@@ -334,19 +351,19 @@ public class AppTakeoutLotteryController {
         List<AppLotteryConfigRespVO.LotteryRule> rules = new ArrayList<>();
         rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
                 .id(1)
-                .text("1. 每人每天一次免费抽奖机会，使用完后可观看广告获取抽奖机会;")
+                .text("1. 每日登录可获得 1 次免费抽奖机会；用完后可观看广告再获得机会，每日最多 10 次;")
                 .build());
         rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
                 .id(2)
-                .text("2. 奖品以卡券的形式发放至个人卡券包，下单时可选择使用对应的卡券;")
+                .text("2. 奖品（优惠券等）仅通过抽奖发放，发放至个人卡券包，下单时可选用;")
                 .build());
         rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
                 .id(3)
-                .text("3. 卡券有效期均为3天（72小时），过期自动作废，作废24小时后消失;")
+                .text("3. 卡券有效期以券面规则为准，过期自动作废;")
                 .build());
         rules.add(AppLotteryConfigRespVO.LotteryRule.builder()
                 .id(4)
-                .text("4. 最终解释权归主办方所有;")
+                .text("4. 不支持付费购买抽奖次数；最终解释权归主办方所有;")
                 .build());
         return rules;
     }
@@ -355,12 +372,29 @@ public class AppTakeoutLotteryController {
      * 计算下次免费时间
      */
     private LocalDateTime calculateNextFreeTime(Long userId, LotteryActivityDO activity) {
-        int dailyFree = activity != null && activity.getDailyFreeCount() != null ? activity.getDailyFreeCount() : 1;
-        int todayCount = getTodayDrawCount(userId, activity != null ? activity.getId() : null);
-        if (todayCount >= dailyFree) {
+        int todayCount = getTodayFreeUsed(userId, activity != null ? activity.getId() : null);
+        if (todayCount >= LotteryRecordService.DAILY_FREE_CAP) {
             return LocalDateTime.now().plusDays(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
         }
-        return null; // 仍有免费次数
+        return null;
+    }
+
+    private int getTodayFreeUsed(Long userId, Long activityId) {
+        if (userId == null || activityId == null) {
+            return 0;
+        }
+        UserLotteryCountDO userCount = userLotteryCountMapper.selectByUserIdAndActivityIdAndDate(
+                userId, activityId, LocalDate.now());
+        return userCount != null && userCount.getFreeCount() != null ? userCount.getFreeCount() : 0;
+    }
+
+    private java.util.Map<String, Integer> createNoActivityAdResult() {
+        java.util.Map<String, Integer> result = new java.util.HashMap<>();
+        result.put("adGranted", 0);
+        result.put("adRemainingGrant", 0);
+        result.put("adRemainingDraw", 0);
+        result.put("adDailyLimit", LotteryRecordService.DAILY_AD_GRANT_CAP);
+        return result;
     }
 
     /**
@@ -393,7 +427,8 @@ public class AppTakeoutLotteryController {
                 .awards(awards)
                 .rules(buildLotteryRules())
                 .remainingChances(1)
-                .totalChances(3)
+                .totalChances(LotteryRecordService.DAILY_FREE_CAP)
+                .paidLotteryPrice(0)
                 .nextFreeTime(null)
                 .status(1)
                 .build();
