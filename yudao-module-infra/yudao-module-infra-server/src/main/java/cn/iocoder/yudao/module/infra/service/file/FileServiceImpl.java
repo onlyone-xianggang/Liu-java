@@ -84,6 +84,9 @@ public class FileServiceImpl implements FileService {
         FileClient client = fileConfigService.getMasterFileClient();
         Assert.notNull(client, "客户端(master) 不能为空");
         String url = client.upload(content, path, type);
+        // 持久化/返回永久访问地址：去掉预签名 Query（含 X-Amz-*），避免 24h 过期后无法访问
+        // 公开桶：domain/path 可直接访问；私有桶：展示时再调 presignGetUrl 生成临时链
+        url = HttpUtils.removeUrlQuery(url);
 
         // 3. 保存到数据库
         fileMapper.insert(new FileDO().setConfigId(client.getId())

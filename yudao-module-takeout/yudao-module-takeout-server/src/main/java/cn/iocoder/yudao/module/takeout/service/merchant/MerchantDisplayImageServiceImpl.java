@@ -46,35 +46,35 @@ public class MerchantDisplayImageServiceImpl implements MerchantDisplayImageServ
 
     @Override
     public List<MerchantDisplayImageDO> getDisplayImageListByMerchantId(Long merchantId) {
-        return displayImageMapper.selectListByMerchantIdAndStatus(merchantId, 1); // 只返回启用状态的图片
+        // 仅返回营业执照（image_type=1）；店铺环境改走 shop-env-album
+        return displayImageMapper.selectListByMerchantIdAndStatusAndType(merchantId, 1, 1);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void batchUpdateDisplayImages(Long merchantId, List<String> imageUrls) {
-        // 先删除该商家的所有展示图片
+        // 仅替换营业执照；清理旧环境图（type=2）避免双写
         List<MerchantDisplayImageDO> existingImages = displayImageMapper.selectListByMerchantId(merchantId);
         for (MerchantDisplayImageDO existingImage : existingImages) {
             displayImageMapper.deleteById(existingImage.getId());
         }
-        
-        // 批量插入新的展示图片
+
         for (int i = 0; i < imageUrls.size(); i++) {
             String imageUrl = imageUrls.get(i);
             if (imageUrl != null && !imageUrl.trim().isEmpty()) {
                 MerchantDisplayImageDO displayImage = MerchantDisplayImageDO.builder()
                         .merchantId(merchantId)
                         .imageUrl(imageUrl.trim())
-                        .imageType(i == 0 ? 1 : 2) // 第一张默认为营业执照，其他为店铺环境
-                        .description(i == 0 ? "营业执照" : "店铺展示图片")
+                        .imageType(1)
+                        .description("营业执照")
                         .sortOrder(i + 1)
                         .status(1)
                         .build();
                 displayImageMapper.insert(displayImage);
             }
         }
-        
-        log.info("已更新商家{}的展示图片，共{}张", merchantId, imageUrls.size());
+
+        log.info("已更新商家{}的营业执照图片，共{}张", merchantId, imageUrls.size());
     }
 
 }

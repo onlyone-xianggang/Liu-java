@@ -15,6 +15,9 @@ import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryActivi
 import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryActivitySaveReqVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.weekmenu.vo.WeekMenuRespVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.weekmenu.vo.WeekMenuSaveReqVO;
+import cn.iocoder.yudao.module.takeout.controller.app.album.AlbumConvert;
+import cn.iocoder.yudao.module.takeout.controller.app.album.vo.AppAlbumRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.album.vo.AppAlbumSubmitReqVO;
 import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppCarouselRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.shopkeeper.vo.*;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
@@ -36,8 +39,10 @@ import cn.iocoder.yudao.module.takeout.service.coupon.CouponTemplateService;
 import cn.iocoder.yudao.module.takeout.service.cuisine.CuisineCategoryService;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
+import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientAlbumService;
 import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
 import cn.iocoder.yudao.module.takeout.service.lottery.LotteryActivityService;
+import cn.iocoder.yudao.module.takeout.service.shopenv.ShopEnvAlbumService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.weekmenu.WeekMenuService;
@@ -82,6 +87,12 @@ public class AppTakeoutShopkeeperController {
 
     @Resource
     private IngredientService ingredientService;
+
+    @Resource
+    private IngredientAlbumService ingredientAlbumService;
+
+    @Resource
+    private ShopEnvAlbumService shopEnvAlbumService;
 
     @Resource
     private MerchantCuisineService merchantCuisineService;
@@ -415,10 +426,49 @@ public class AppTakeoutShopkeeperController {
         return success(BeanUtils.toBean(announcementList, AppShopkeeperAnnouncementRespVO.class));
     }
 
-    // ==================== 每日食材管理 ====================
+    // ==================== 每日食材相册（最新快照） ====================
 
+    @PostMapping("/ingredient-album/submit")
+    @Operation(summary = "提交每日食材快照（每次插入新记录）")
+    public CommonResult<Long> submitIngredientAlbum(@Valid @RequestBody AppAlbumSubmitReqVO reqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(reqVO.getMerchantId(), userId);
+        return success(ingredientAlbumService.submit(reqVO.getMerchantId(), reqVO.getTitle(), reqVO.getImg()));
+    }
+
+    @GetMapping("/ingredient-album/latest")
+    @Operation(summary = "获取最新每日食材快照")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<AppAlbumRespVO> getIngredientAlbumLatest(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+        return success(AlbumConvert.fromIngredient(ingredientAlbumService.getLatest(merchantId)));
+    }
+
+    // ==================== 店铺环境相册（最新快照） ====================
+
+    @PostMapping("/shop-env-album/submit")
+    @Operation(summary = "提交店铺环境快照（每次插入新记录）")
+    public CommonResult<Long> submitShopEnvAlbum(@Valid @RequestBody AppAlbumSubmitReqVO reqVO) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(reqVO.getMerchantId(), userId);
+        return success(shopEnvAlbumService.submit(reqVO.getMerchantId(), reqVO.getTitle(), reqVO.getImg()));
+    }
+
+    @GetMapping("/shop-env-album/latest")
+    @Operation(summary = "获取最新店铺环境快照")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<AppAlbumRespVO> getShopEnvAlbumLatest(@RequestParam("merchantId") Long merchantId) {
+        Long userId = getLoginUserId();
+        validateShopOwnership(merchantId, userId);
+        return success(AlbumConvert.fromShopEnv(shopEnvAlbumService.getLatest(merchantId)));
+    }
+
+    // ==================== 每日食材管理（已废弃，请用 ingredient-album） ====================
+
+    @Deprecated
     @PostMapping("/ingredient/create")
-    @Operation(summary = "新增每日食材")
+    @Operation(summary = "新增每日食材（已废弃）", deprecated = true)
     public CommonResult<Long> createIngredient(@Valid @RequestBody AppShopkeeperIngredientCreateReqVO createReqVO) {
         Long userId = getLoginUserId();
         validateShopOwnership(createReqVO.getMerchantId(), userId);
@@ -431,8 +481,9 @@ public class AppTakeoutShopkeeperController {
         return success(id);
     }
 
+    @Deprecated
     @PutMapping("/ingredient/update")
-    @Operation(summary = "更新每日食材")
+    @Operation(summary = "更新每日食材（已废弃）", deprecated = true)
     public CommonResult<Boolean> updateIngredient(@Valid @RequestBody AppShopkeeperIngredientUpdateReqVO updateReqVO) {
         Long userId = getLoginUserId();
         IngredientDO ingredient = ingredientService.getIngredient(updateReqVO.getId());
@@ -444,8 +495,9 @@ public class AppTakeoutShopkeeperController {
         return success(true);
     }
 
+    @Deprecated
     @DeleteMapping("/ingredient/delete")
-    @Operation(summary = "删除每日食材")
+    @Operation(summary = "删除每日食材（已废弃）", deprecated = true)
     @Parameter(name = "id", description = "食材ID", required = true)
     public CommonResult<Boolean> deleteIngredient(@RequestParam("id") Long id) {
         Long userId = getLoginUserId();
@@ -457,8 +509,9 @@ public class AppTakeoutShopkeeperController {
         return success(true);
     }
 
+    @Deprecated
     @GetMapping("/ingredient/list")
-    @Operation(summary = "获取我的每日食材列表（含历史，供维护）")
+    @Operation(summary = "获取我的每日食材列表（已废弃）", deprecated = true)
     @Parameter(name = "merchantId", description = "商家ID", required = true)
     public CommonResult<List<AppShopkeeperIngredientRespVO>> getMyIngredientList(@RequestParam("merchantId") Long merchantId) {
         Long userId = getLoginUserId();
@@ -556,21 +609,21 @@ public class AppTakeoutShopkeeperController {
     // ==================== 店铺展示图片管理 ====================
 
     @PostMapping("/display-images/update")
-    @Operation(summary = "批量更新店铺展示图片")
+    @Operation(summary = "批量更新营业执照图片（店铺环境请用 shop-env-album）")
     public CommonResult<Boolean> updateDisplayImages(@Valid @RequestBody AppShopkeeperDisplayImageReqVO reqVO) {
         Long userId = getLoginUserId();
         
         // 验证店铺归属
         validateShopOwnership(reqVO.getMerchantId(), userId);
         
-        // 批量更新展示图片
+        // 仅维护营业执照（image_type=1）
         merchantDisplayImageService.batchUpdateDisplayImages(reqVO.getMerchantId(), reqVO.getImageUrls());
         
         return success(true);
     }
 
     @GetMapping("/display-images/list")
-    @Operation(summary = "获取店铺展示图片列表")
+    @Operation(summary = "获取营业执照图片列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true)
     public CommonResult<List<AppShopkeeperDisplayImageRespVO>> getDisplayImages(@RequestParam("merchantId") Long merchantId) {
         Long userId = getLoginUserId();

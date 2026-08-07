@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.takeout.controller.app.home.vo;
 
+import cn.iocoder.yudao.module.takeout.controller.app.album.vo.AppAlbumRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -26,6 +27,13 @@ public class AppHomeDataRespVO {
     @Schema(description = "今日推荐列表")
     private List<AppRecommendationRespVO> recommendationList;
 
-    @Schema(description = "每日食材列表（仅今日创建）")
+    @Schema(description = "每日食材列表（已废弃，固定空列表；请用 ingredientAlbum）", deprecated = true)
+    @Deprecated
     private List<AppHomeIngredientRespVO> ingredientList;
+
+    @Schema(description = "每日食材最新快照（title[]/img[]）")
+    private AppAlbumRespVO ingredientAlbum;
+
+    @Schema(description = "店铺环境最新快照（title[]/img[]）")
+    private AppAlbumRespVO shopEnvAlbum;
 }

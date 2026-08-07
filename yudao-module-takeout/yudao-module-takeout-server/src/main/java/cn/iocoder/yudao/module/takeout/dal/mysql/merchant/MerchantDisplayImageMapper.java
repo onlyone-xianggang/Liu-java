@@ -31,4 +31,15 @@ public interface MerchantDisplayImageMapper extends BaseMapperX<MerchantDisplayI
                 .orderByAsc(MerchantDisplayImageDO::getSortOrder));
     }
 
+    /**
+     * 根据商家ID、状态、类型查询展示图片
+     */
+    default List<MerchantDisplayImageDO> selectListByMerchantIdAndStatusAndType(Long merchantId, Integer status, Integer imageType) {
+        return selectList(new cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX<MerchantDisplayImageDO>()
+                .eq(MerchantDisplayImageDO::getMerchantId, merchantId)
+                .eq(MerchantDisplayImageDO::getStatus, status)
+                .eq(MerchantDisplayImageDO::getImageType, imageType)
+                .orderByAsc(MerchantDisplayImageDO::getSortOrder));
+    }
+
 }

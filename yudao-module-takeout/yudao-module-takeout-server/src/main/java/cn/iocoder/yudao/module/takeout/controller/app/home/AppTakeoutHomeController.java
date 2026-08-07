@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.takeout.controller.app.home;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.module.takeout.controller.app.album.AlbumConvert;
+import cn.iocoder.yudao.module.takeout.controller.app.album.vo.AppAlbumRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppCarouselRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.home.vo.*;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.category.CategoryDO;
@@ -8,11 +11,15 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.config.HomepageConfigDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.announcement.MerchantAnnouncementDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.ingredient.IngredientDO;
 import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
+import cn.iocoder.yudao.module.takeout.service.config.TakeoutConfigService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.category.CategoryService;
 import cn.iocoder.yudao.module.takeout.service.announcement.MerchantAnnouncementService;
+import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientAlbumService;
 import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
+import cn.iocoder.yudao.module.takeout.service.shopenv.ShopEnvAlbumService;
+import cn.iocoder.yudao.module.takeout.util.TakeoutCarouselConfigUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,6 +58,9 @@ public class AppTakeoutHomeController {
     private HomepageConfigService homepageConfigService;
 
     @Resource
+    private TakeoutConfigService takeoutConfigService;
+
+    @Resource
     private DishService dishService;
 
     @Resource
@@ -63,6 +74,12 @@ public class AppTakeoutHomeController {
 
     @Resource
     private IngredientService ingredientService;
+
+    @Resource
+    private IngredientAlbumService ingredientAlbumService;
+
+    @Resource
+    private ShopEnvAlbumService shopEnvAlbumService;
 
     @GetMapping("/data")
     @Operation(summary = "获取首页数据")
@@ -84,14 +101,17 @@ public class AppTakeoutHomeController {
         // 获取今日推荐
         respVO.setRecommendationList(getTodayRecommendations(mid));
 
-        // 每日食材（仅今日创建）
-        respVO.setIngredientList(getTodayIngredients(mid));
+        // 旧字段保留为空列表，避免旧客户端 NPE；请用 ingredientAlbum / shopEnvAlbum
+        respVO.setIngredientList(Collections.emptyList());
+        respVO.setIngredientAlbum(AlbumConvert.fromIngredient(ingredientAlbumService.getLatest(mid)));
+        respVO.setShopEnvAlbum(AlbumConvert.fromShopEnv(shopEnvAlbumService.getLatest(mid)));
         
         return success(respVO);
     }
 
+    @Deprecated
     @GetMapping("/ingredients")
-    @Operation(summary = "获取今日食材（仅今日创建）")
+    @Operation(summary = "获取今日食材（已废弃，请用 ingredientAlbum）", deprecated = true)
     @Parameter(name = "merchantId", description = "商家ID", example = "1")
     public CommonResult<List<AppHomeIngredientRespVO>> getIngredients(
             @RequestParam(value = "merchantId", required = false) Long merchantId) {
@@ -141,54 +161,44 @@ public class AppTakeoutHomeController {
     }
 
     /**
-     * 获取轮播图
+     * 获取轮播图 URL 列表。
+     * <p>
+     * 与店主端 / {@code /config/carousel} 对齐：优先 {@code takeout_config.carousel}，
+     * 再兼容旧数据 {@code homepage_config}（config_type=1）。
      */
     private List<String> getCarouselImages(Long merchantId) {
         try {
-            log.info("开始获取轮播图配置, merchantId={}", merchantId);
+            // 1) 店主维护的权威配置（takeout_config.config_key=carousel）
+            String configValue = takeoutConfigService.getConfigValueWithFallback(merchantId, "carousel");
+            List<AppCarouselRespVO> fromConfig = TakeoutCarouselConfigUtils.parse(configValue);
+            if (!fromConfig.isEmpty()) {
+                return fromConfig.stream()
+                        .map(AppCarouselRespVO::getImageUrl)
+                        .filter(url -> url != null && !url.isBlank())
+                        .collect(Collectors.toList());
+            }
+
+            // 2) 兼容旧 homepage_config 轮播
             List<HomepageConfigDO> configList =
                     homepageConfigService.getHomepageConfigListByMerchantAndType(merchantId, 1);
-            log.info("查询到配置数量: {}", configList != null ? configList.size() : 0);
-            
             if (configList != null && !configList.isEmpty()) {
-                // 调试每个配置的详细信息
-                for (int i = 0; i < configList.size(); i++) {
-                    HomepageConfigDO config = configList.get(i);
-                    log.info("配置[{}] - ID: {}, 商家ID: {}, 类型: {}, 状态: {}, configData是否为空: {}", 
-                            i, config.getId(), config.getMerchantId(), config.getConfigType(), 
-                            config.getStatus(), config.getConfigData() == null);
-                    if (config.getConfigData() != null) {
-                        log.info("配置[{}] - configData内容: {}", i, config.getConfigData());
-                    }
-                }
-                
                 List<String> imageUrls = configList.stream()
-                        .filter(config -> config.getStatus() == 1) // 只返回启用的配置
-                        .sorted((a, b) -> Integer.compare(a.getSortOrder() != null ? a.getSortOrder() : 0, 
-                                                           b.getSortOrder() != null ? b.getSortOrder() : 0)) // 按排序升序
-                        .map(config -> {
-                            // 从configData中解析图片URL
-                            String url = parseImageUrlFromConfig(config.getConfigData());
-                            log.info("解析出的图片URL: {}", url);
-                            return url;
-                        })
+                        .filter(config -> config.getStatus() != null && config.getStatus() == 1)
+                        .sorted((a, b) -> Integer.compare(
+                                a.getSortOrder() != null ? a.getSortOrder() : 0,
+                                b.getSortOrder() != null ? b.getSortOrder() : 0))
+                        .map(config -> parseImageUrlFromConfig(config.getConfigData()))
                         .filter(url -> url != null && !url.isEmpty())
                         .collect(Collectors.toList());
-                
-                log.info("最终返回的图片URL列表: {}", imageUrls);
-                
                 if (!imageUrls.isEmpty()) {
                     return imageUrls;
                 }
             }
-            
-            // 如果没有配置数据，返回默认轮播图
-            log.warn("没有找到有效的轮播图配置，返回默认轮播图");
+
+            log.warn("没有找到有效的轮播图配置，返回默认轮播图, merchantId={}", merchantId);
             return getDefaultCarouselImages();
-            
         } catch (Exception e) {
-            log.error("获取轮播图失败", e);
-            // 返回默认轮播图
+            log.error("获取轮播图失败, merchantId={}", merchantId, e);
             return getDefaultCarouselImages();
         }
     }

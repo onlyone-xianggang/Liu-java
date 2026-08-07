@@ -105,6 +105,7 @@ public interface ErrorCodeConstants {
     ErrorCode INGREDIENT_NOT_EXISTS = new ErrorCode(2_100_016_001, "食材展示不存在");
     ErrorCode WEEK_MENU_NOT_EXISTS = new ErrorCode(2_100_016_002, "周菜谱不存在");
     ErrorCode WEEK_MENU_DAY_EXISTS = new ErrorCode(2_100_016_003, "该商家当日周菜谱已存在");
+    ErrorCode ALBUM_TITLE_IMG_INVALID = new ErrorCode(2_100_016_004, "标题与图片数量须一致且不能为空");
 
     // ========== 积分模块 2-100-017-000 ==========
     ErrorCode POINTS_NOT_ENOUGH = new ErrorCode(2_100_017_001, "积分不足");

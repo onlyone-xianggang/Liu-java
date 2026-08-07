@@ -20,7 +20,8 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "用户 App - 每日食材")
+@Deprecated
+@Tag(name = "用户 App - 每日食材（已废弃）")
 @RestController
 @RequestMapping("/takeout/ingredient")
 @Validated
@@ -30,8 +31,9 @@ public class AppTakeoutIngredientController {
     @Resource
     private IngredientService ingredientService;
 
+    @Deprecated
     @GetMapping("/list")
-    @Operation(summary = "获得今日食材展示列表（仅今日创建）")
+    @Operation(summary = "获得今日食材展示列表（已废弃，请用 /takeout/ingredient-album/latest）", deprecated = true)
     @Parameter(name = "merchantId", description = "商家ID", required = true)
     public CommonResult<List<AppIngredientRespVO>> getIngredientList(@RequestParam("merchantId") Long merchantId) {
         List<IngredientDO> list = ingredientService.getTodayIngredientList(merchantId);
