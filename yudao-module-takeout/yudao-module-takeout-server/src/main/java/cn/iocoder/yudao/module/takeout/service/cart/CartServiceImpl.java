@@ -2,7 +2,11 @@ package cn.iocoder.yudao.module.takeout.service.cart;
 
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.cart.CartDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lunchbox.LunchBoxDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.cart.CartMapper;
+import cn.iocoder.yudao.module.takeout.service.dish.DishService;
+import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,7 +15,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.CART_NOT_EXISTS;
+import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.*;
 
 @Service
 @Validated
@@ -19,21 +23,47 @@ public class CartServiceImpl implements CartService {
 
     @Resource
     private CartMapper cartMapper;
+    @Resource
+    private DishService dishService;
+    @Resource
+    private LunchBoxService lunchBoxService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long addCart(Long userId, Long merchantId, Long dishId, Integer quantity, String specification) {
+    public Long addCart(Long userId, Long merchantId, Long lunchBoxId, Long dishId, Integer quantity, String specification) {
+        LunchBoxDO lunchBox = lunchBoxService.validateEnabledLunchBox(merchantId, lunchBoxId);
+        DishDO dish = dishService.getDish(dishId);
+        if (dish == null || dish.getStatus() == null || dish.getStatus() != 1) {
+            throw exception(DISH_NOT_EXISTS);
+        }
+        if (!merchantId.equals(dish.getMerchantId())) {
+            throw exception(DISH_NOT_EXISTS);
+        }
+        if (dish.getLunchBoxId() == null || !lunchBox.getId().equals(dish.getLunchBoxId())) {
+            throw exception(DISH_LUNCH_BOX_MISMATCH);
+        }
+
+        // 切换餐盒：清空该用户购物车后再加购
+        List<CartDO> existingCart = cartMapper.selectListByUserId(userId);
+        boolean needClear = existingCart.stream().anyMatch(item ->
+                item.getLunchBoxId() != null && !lunchBoxId.equals(item.getLunchBoxId()));
+        if (needClear) {
+            cartMapper.physicalDeleteByUserId(userId);
+        }
+
         String spec = normalizeSpec(specification);
         CartDO existing = cartMapper.selectByUserAndDishSpec(userId, merchantId, dishId, spec);
         if (existing != null) {
             existing.setQuantity(existing.getQuantity() + quantity);
             existing.setSelected(1);
+            existing.setLunchBoxId(lunchBoxId);
             cartMapper.updateById(existing);
             return existing.getId();
         }
         CartDO cart = CartDO.builder()
                 .userId(userId)
                 .merchantId(merchantId)
+                .lunchBoxId(lunchBoxId)
                 .dishId(dishId)
                 .quantity(quantity)
                 .specification(spec)

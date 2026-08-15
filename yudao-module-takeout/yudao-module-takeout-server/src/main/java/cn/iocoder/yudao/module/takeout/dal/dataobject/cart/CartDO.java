@@ -23,6 +23,8 @@ public class CartDO extends BaseDO {
 
     private Long merchantId;
 
+    private Long lunchBoxId;
+
     private Long dishId;
 
     private Integer quantity;

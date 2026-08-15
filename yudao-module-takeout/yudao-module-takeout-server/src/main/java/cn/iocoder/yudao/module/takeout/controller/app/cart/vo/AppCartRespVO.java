@@ -15,6 +15,9 @@ public class AppCartRespVO {
     @Schema(description = "商家ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long merchantId;
 
+    @Schema(description = "餐盒ID", example = "12")
+    private Long lunchBoxId;
+
     @Schema(description = "菜品ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
     private Long dishId;
 

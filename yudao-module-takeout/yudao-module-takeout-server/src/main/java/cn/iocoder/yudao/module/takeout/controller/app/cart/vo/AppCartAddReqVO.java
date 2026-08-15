@@ -15,6 +15,10 @@ public class AppCartAddReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
+    @Schema(description = "餐盒ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
+    @NotNull(message = "请先选择餐盒")
+    private Long lunchBoxId;
+
     @Schema(description = "菜品ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
     @NotNull(message = "菜品ID不能为空")
     private Long dishId;

@@ -18,6 +18,9 @@ public class DishSaveReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
+    @Schema(description = "所属餐盒ID", example = "12")
+    private Long lunchBoxId;
+
     @Schema(description = "商家菜系ID", example = "2048")
     private Long merchantCuisineId;
 

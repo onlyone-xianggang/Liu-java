@@ -39,7 +39,9 @@ import cn.iocoder.yudao.module.pay.api.refund.dto.PayRefundCreateReqDTO;
 import cn.iocoder.yudao.module.pay.enums.order.PayOrderStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.coupon.UserCouponDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lunchbox.LunchBoxDO;
 import cn.iocoder.yudao.module.takeout.service.cart.CartService;
+import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -101,6 +103,8 @@ public class OrderServiceImpl implements OrderService {
 
     @Resource
     private CartService cartService;
+    @Resource
+    private LunchBoxService lunchBoxService;
 
     @Resource
     private TakeoutOrderProperties takeoutOrderProperties;
@@ -574,6 +578,10 @@ public class OrderServiceImpl implements OrderService {
         OrderDO order = OrderDO.builder()
                 .orderNo(orderNo)
                 .merchantId(createReqVO.getMerchantId())
+                .lunchBoxId(priceCalc.lunchBoxId)
+                .lunchBoxPrice(priceCalc.lunchBoxPrice)
+                .lunchBoxCapacity(priceCalc.lunchBoxCapacity)
+                .lunchBoxName(priceCalc.lunchBoxName)
                 .userId(userId)
                 .deliveryPointId(createReqVO.getDeliveryPointId())
                 .pickupAddress(buildPickupAddressSnapshot(deliveryPoint))
@@ -597,6 +605,7 @@ public class OrderServiceImpl implements OrderService {
                     ? dish.getCoverImages().get(0) : null;
             OrderItemDO orderItem = OrderItemDO.builder()
                     .orderId(order.getId())
+                    .lunchBoxId(priceCalc.lunchBoxId)
                     .dishId(item.getDishId())
                     .productType(dish.getProductType())
                     .dishName(dish.getName())
@@ -639,6 +648,14 @@ public class OrderServiceImpl implements OrderService {
             } catch (Exception e) {
                 log.warn("[createAppOrder] 同步用户默认取餐点失败 userId={}, deliveryPointId={}",
                         userId, createReqVO.getDeliveryPointId(), e);
+            }
+        }
+        if (createReqVO.getLunchBoxId() != null) {
+            try {
+                memberUserApi.updateUserLunchBoxId(userId, createReqVO.getLunchBoxId()).checkError();
+            } catch (Exception e) {
+                log.warn("[createAppOrder] 同步用户默认餐盒失败 userId={}, lunchBoxId={}",
+                        userId, createReqVO.getLunchBoxId(), e);
             }
         }
 
@@ -723,6 +740,9 @@ public class OrderServiceImpl implements OrderService {
         price.setCouponPrice(priceCalc.couponDiscount);
         price.setPointPrice(priceCalc.pointDiscount);
         price.setTotalPrice(priceCalc.originalAmount);
+        price.setDishAmount(priceCalc.dishAmount);
+        price.setLunchBoxPrice(priceCalc.lunchBoxPrice);
+        price.setLunchBoxName(priceCalc.lunchBoxName);
         price.setDiscountPrice(priceCalc.discountAmount);
         price.setPayPrice(priceCalc.totalAmount);
         resp.setPointInfo(buildPointInfo(userId, priceCalc.originalAmount - priceCalc.couponDiscount));
@@ -780,7 +800,8 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderPriceCalc calcOrderPrice(Long userId, AppOrderSettlementReqVO req) {
-        int originalAmount = 0;
+        LunchBoxDO lunchBox = lunchBoxService.validateEnabledLunchBox(req.getMerchantId(), req.getLunchBoxId());
+        int dishAmount = 0;
         for (AppOrderSettlementReqVO.Item item : req.getItems()) {
             DishDO dish = dishService.getDish(item.getDishId());
             if (dish == null) {
@@ -789,11 +810,16 @@ public class OrderServiceImpl implements OrderService {
             if (req.getMerchantId() != null && !req.getMerchantId().equals(dish.getMerchantId())) {
                 throw exception(DISH_NOT_EXISTS);
             }
+            if (dish.getLunchBoxId() == null || !lunchBox.getId().equals(dish.getLunchBoxId())) {
+                throw exception(DISH_LUNCH_BOX_MISMATCH);
+            }
             int unitPrice = resolveDishUnitPrice(dish, item.getSpecType());
             // 回写服务端单价，后续落库不再信任前端传价
             item.setPrice(unitPrice);
-            originalAmount += unitPrice * item.getCount();
+            dishAmount += unitPrice * item.getCount();
         }
+        int lunchBoxPrice = lunchBox.getPrice() != null ? lunchBox.getPrice() : 0;
+        int originalAmount = dishAmount + lunchBoxPrice;
         int couponDiscount = 0;
         if (req.getCouponId() != null) {
             UserCouponDO coupon = takeoutCouponService.validateAndGetUsableCoupon(
@@ -806,7 +832,8 @@ public class OrderServiceImpl implements OrderService {
         int pointDiscount = pointResult.getDeductAmount();
         int discountAmount = couponDiscount + pointDiscount;
         int totalAmount = Math.max(originalAmount - discountAmount, 0);
-        return new OrderPriceCalc(originalAmount, couponDiscount, pointDiscount, discountAmount,
+        return new OrderPriceCalc(dishAmount, lunchBoxPrice, lunchBox.getId(), lunchBox.getName(),
+                lunchBox.getCapacity(), originalAmount, couponDiscount, pointDiscount, discountAmount,
                 totalAmount, pointResult.getUsePoints());
     }
 
@@ -922,6 +949,11 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private static class OrderPriceCalc {
+        private final int dishAmount;
+        private final int lunchBoxPrice;
+        private final Long lunchBoxId;
+        private final String lunchBoxName;
+        private final Integer lunchBoxCapacity;
         private final int originalAmount;
         private final int couponDiscount;
         private final int pointDiscount;
@@ -929,8 +961,14 @@ public class OrderServiceImpl implements OrderService {
         private final int totalAmount;
         private final Integer usedPoints;
 
-        private OrderPriceCalc(int originalAmount, int couponDiscount, int pointDiscount,
+        private OrderPriceCalc(int dishAmount, int lunchBoxPrice, Long lunchBoxId, String lunchBoxName,
+                               Integer lunchBoxCapacity, int originalAmount, int couponDiscount, int pointDiscount,
                                int discountAmount, int totalAmount, Integer usedPoints) {
+            this.dishAmount = dishAmount;
+            this.lunchBoxPrice = lunchBoxPrice;
+            this.lunchBoxId = lunchBoxId;
+            this.lunchBoxName = lunchBoxName;
+            this.lunchBoxCapacity = lunchBoxCapacity;
             this.originalAmount = originalAmount;
             this.couponDiscount = couponDiscount;
             this.pointDiscount = pointDiscount;

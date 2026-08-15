@@ -22,6 +22,10 @@ public class AppShopkeeperDishCreateReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
+    @Schema(description = "所属餐盒ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
+    @NotNull(message = "所属餐盒不能为空")
+    private Long lunchBoxId;
+
     @Schema(description = "菜品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "宫保鸡丁")
     @NotBlank(message = "菜品名称不能为空")
     @Length(max = 100, message = "菜品名称长度不能超过100个字符")

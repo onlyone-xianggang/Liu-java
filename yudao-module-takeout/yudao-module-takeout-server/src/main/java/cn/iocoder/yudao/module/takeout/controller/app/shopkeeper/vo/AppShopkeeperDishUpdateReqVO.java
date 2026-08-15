@@ -25,6 +25,9 @@ public class AppShopkeeperDishUpdateReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
+    @Schema(description = "所属餐盒ID", example = "12")
+    private Long lunchBoxId;
+
     @Schema(description = "菜品名称", example = "宫保鸡丁")
     @Length(max = 100, message = "菜品名称长度不能超过100个字符")
     private String name;

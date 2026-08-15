@@ -154,6 +154,15 @@ public class AppOrderSettlementRespVO {
         @Schema(description = "商品原价（总）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5600")
         private Integer totalPrice;
 
+        @Schema(description = "菜品合计（分）", example = "5500")
+        private Integer dishAmount;
+
+        @Schema(description = "餐盒费（分）", example = "100")
+        private Integer lunchBoxPrice;
+
+        @Schema(description = "餐盒名称", example = "标准盒 500g")
+        private String lunchBoxName;
+
         @Schema(description = "优惠金额（总）", example = "300")
         private Integer discountPrice;
 

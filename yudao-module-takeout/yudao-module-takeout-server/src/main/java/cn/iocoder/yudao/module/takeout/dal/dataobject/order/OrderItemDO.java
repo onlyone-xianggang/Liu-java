@@ -21,6 +21,8 @@ public class OrderItemDO extends BaseDO {
 
     private Long orderId;
 
+    private Long lunchBoxId;
+
     private Long dishId;
 
     private Integer productType;

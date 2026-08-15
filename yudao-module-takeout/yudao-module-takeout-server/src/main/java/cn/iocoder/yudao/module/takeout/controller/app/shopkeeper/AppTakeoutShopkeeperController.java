@@ -39,9 +39,11 @@ import cn.iocoder.yudao.module.takeout.service.coupon.CouponTemplateService;
 import cn.iocoder.yudao.module.takeout.service.cuisine.CuisineCategoryService;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
+import cn.iocoder.yudao.module.takeout.controller.app.lunchbox.vo.AppLunchBoxRespVO;
 import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientAlbumService;
 import cn.iocoder.yudao.module.takeout.service.ingredient.IngredientService;
 import cn.iocoder.yudao.module.takeout.service.lottery.LotteryActivityService;
+import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import cn.iocoder.yudao.module.takeout.service.shopenv.ShopEnvAlbumService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
@@ -93,6 +95,9 @@ public class AppTakeoutShopkeeperController {
 
     @Resource
     private ShopEnvAlbumService shopEnvAlbumService;
+
+    @Resource
+    private LunchBoxService lunchBoxService;
 
     @Resource
     private MerchantCuisineService merchantCuisineService;
@@ -237,13 +242,18 @@ public class AppTakeoutShopkeeperController {
     @GetMapping("/dish/list")
     @Operation(summary = "获取我的菜品列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true)
-    public CommonResult<List<AppShopkeeperDishRespVO>> getMyDishList(@RequestParam("merchantId") Long merchantId) {
+    @Parameter(name = "lunchBoxId", description = "餐盒ID（可选，按盒筛选）")
+    public CommonResult<List<AppShopkeeperDishRespVO>> getMyDishList(
+            @RequestParam("merchantId") Long merchantId,
+            @RequestParam(value = "lunchBoxId", required = false) Long lunchBoxId) {
         Long userId = getLoginUserId();
         
         // 验证店铺归属
         validateShopOwnership(merchantId, userId);
-        
-        List<DishDO> dishList = dishService.getDishListByMerchantId(merchantId);
+
+        List<DishDO> dishList = lunchBoxId != null
+                ? dishService.getManageDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId)
+                : dishService.getManageDishListByMerchantIdAndLunchBoxId(merchantId, null);
         return success(BeanUtils.toBean(dishList, AppShopkeeperDishRespVO.class));
     }
 
@@ -424,6 +434,54 @@ public class AppTakeoutShopkeeperController {
         
         List<MerchantAnnouncementDO> announcementList = merchantAnnouncementService.getMerchantAnnouncementListByMerchantId(merchantId);
         return success(BeanUtils.toBean(announcementList, AppShopkeeperAnnouncementRespVO.class));
+    }
+
+    // ==================== 餐盒管理 ====================
+
+    @GetMapping("/lunch-box/list")
+    @Operation(summary = "获取我的餐盒列表")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    public CommonResult<List<AppLunchBoxRespVO>> getMyLunchBoxList(@RequestParam("merchantId") Long merchantId) {
+        validateShopOwnership(merchantId, getLoginUserId());
+        return success(BeanUtils.toBean(lunchBoxService.getListByMerchantId(merchantId), AppLunchBoxRespVO.class));
+    }
+
+    @PostMapping("/lunch-box/create")
+    @Operation(summary = "创建餐盒（可选复制菜单）")
+    public CommonResult<Long> createLunchBox(@Valid @RequestBody AppShopkeeperLunchBoxSaveReqVO createReqVO) {
+        validateShopOwnership(createReqVO.getMerchantId(), getLoginUserId());
+        return success(lunchBoxService.createLunchBox(createReqVO));
+    }
+
+    @PutMapping("/lunch-box/update")
+    @Operation(summary = "更新餐盒")
+    public CommonResult<Boolean> updateLunchBox(@Valid @RequestBody AppShopkeeperLunchBoxSaveReqVO updateReqVO) {
+        validateShopOwnership(updateReqVO.getMerchantId(), getLoginUserId());
+        lunchBoxService.updateLunchBox(updateReqVO);
+        return success(true);
+    }
+
+    @PutMapping("/lunch-box/update-status")
+    @Operation(summary = "更新餐盒状态")
+    public CommonResult<Boolean> updateLunchBoxStatus(@Valid @RequestBody AppShopkeeperLunchBoxUpdateStatusReqVO reqVO) {
+        var box = lunchBoxService.getLunchBox(reqVO.getId());
+        if (box != null) {
+            validateShopOwnership(box.getMerchantId(), getLoginUserId());
+        }
+        lunchBoxService.updateLunchBoxStatus(reqVO.getId(), reqVO.getStatus());
+        return success(true);
+    }
+
+    @DeleteMapping("/lunch-box/delete")
+    @Operation(summary = "删除餐盒")
+    @Parameter(name = "id", description = "餐盒ID", required = true)
+    public CommonResult<Boolean> deleteLunchBox(@RequestParam("id") Long id) {
+        var box = lunchBoxService.getLunchBox(id);
+        if (box != null) {
+            validateShopOwnership(box.getMerchantId(), getLoginUserId());
+        }
+        lunchBoxService.deleteLunchBox(id);
+        return success(true);
     }
 
     // ==================== 每日食材相册（最新快照） ====================

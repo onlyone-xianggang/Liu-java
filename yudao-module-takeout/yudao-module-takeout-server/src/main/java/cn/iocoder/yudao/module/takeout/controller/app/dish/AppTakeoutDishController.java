@@ -65,9 +65,14 @@ public class AppTakeoutDishController {
     @GetMapping("/list-by-merchant")
     @Operation(summary = "获得商家的菜品列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true, example = "1024")
+    @Parameter(name = "lunchBoxId", description = "餐盒ID（推荐传入，按盒过滤）")
     @PermitAll
-    public CommonResult<List<AppDishRespVO>> getDishListByMerchant(@RequestParam("merchantId") Long merchantId) {
-        List<DishDO> dishList = dishService.getDishListByMerchantId(merchantId);
+    public CommonResult<List<AppDishRespVO>> getDishListByMerchant(
+            @RequestParam("merchantId") Long merchantId,
+            @RequestParam(value = "lunchBoxId", required = false) Long lunchBoxId) {
+        List<DishDO> dishList = lunchBoxId != null
+                ? dishService.getDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId)
+                : dishService.getDishListByMerchantId(merchantId);
         
         // 过滤已上架的菜品
         List<AppDishRespVO> list = dishList.stream()
@@ -76,6 +81,41 @@ public class AppTakeoutDishController {
                 .toList();
         
         return success(list);
+    }
+
+    @GetMapping("/list")
+    @Operation(summary = "获得指定餐盒下的菜品列表")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    @Parameter(name = "lunchBoxId", description = "餐盒ID", required = true)
+    @PermitAll
+    public CommonResult<List<AppDishRespVO>> getDishListByLunchBox(
+            @RequestParam("merchantId") Long merchantId,
+            @RequestParam("lunchBoxId") Long lunchBoxId) {
+        List<AppDishRespVO> list = dishService.getDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId).stream()
+                .filter(dish -> dish.getStatus() != null && dish.getStatus() == 1)
+                .map(this::buildDishRespVO)
+                .toList();
+        return success(list);
+    }
+
+    @GetMapping("/list-all")
+    @Operation(summary = "获得商家全部餐盒菜品（含 menuVersion，供前端缓存）")
+    @Parameter(name = "merchantId", description = "商家ID", required = true)
+    @PermitAll
+    public CommonResult<Map<String, Object>> getDishListAll(@RequestParam("merchantId") Long merchantId) {
+        List<DishDO> dishList = dishService.getDishListByMerchantId(merchantId).stream()
+                .filter(dish -> dish.getStatus() != null && dish.getStatus() == 1)
+                .toList();
+        String menuVersion = dishList.stream()
+                .map(DishDO::getUpdateTime)
+                .filter(t -> t != null)
+                .max(java.util.Comparator.naturalOrder())
+                .map(t -> String.valueOf(t.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()))
+                .orElse("0");
+        Map<String, Object> result = new HashMap<>();
+        result.put("menuVersion", menuVersion);
+        result.put("list", dishList.stream().map(this::buildDishRespVO).toList());
+        return success(result);
     }
 
     @GetMapping("/list-by-cuisine")

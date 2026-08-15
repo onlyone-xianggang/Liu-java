@@ -40,6 +40,16 @@ public class DishDO extends BaseDO {
     private Long merchantId;
 
     /**
+     * 所属餐盒ID
+     */
+    private Long lunchBoxId;
+
+    /**
+     * 复制来源菜品ID（复制菜单溯源）
+     */
+    private Long copiedFromDishId;
+
+    /**
      * 所属商家菜系ID
      */
     private Long merchantCuisineId;

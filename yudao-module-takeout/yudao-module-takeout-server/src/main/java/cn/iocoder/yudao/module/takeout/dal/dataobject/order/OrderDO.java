@@ -45,6 +45,26 @@ public class OrderDO extends BaseDO {
     private Long merchantId;
 
     /**
+     * 下单餐盒ID
+     */
+    private Long lunchBoxId;
+
+    /**
+     * 餐盒费快照（分）
+     */
+    private Integer lunchBoxPrice;
+
+    /**
+     * 餐盒容量快照（克）
+     */
+    private Integer lunchBoxCapacity;
+
+    /**
+     * 餐盒名称快照
+     */
+    private String lunchBoxName;
+
+    /**
      * 用户ID（关联system_users表）
      */
     private Long userId;

@@ -17,6 +17,10 @@ public class AppOrderSettlementReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
+    @Schema(description = "餐盒ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
+    @NotNull(message = "请先选择餐盒")
+    private Long lunchBoxId;
+
     @Schema(description = "取餐点ID", example = "1")
     private Long deliveryPointId;
 

@@ -5,9 +5,11 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.controller.app.cart.vo.*;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.cart.CartDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.lunchbox.LunchBoxDO;
 import cn.iocoder.yudao.module.takeout.service.cart.CartService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
+import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,6 +45,8 @@ public class AppTakeoutCartController {
     private DishInventoryService dishInventoryService;
     @Resource
     private MerchantService merchantService;
+    @Resource
+    private LunchBoxService lunchBoxService;
 
     @PostMapping("/add")
     @Operation(summary = "添加商品到购物车")
@@ -59,7 +63,7 @@ public class AppTakeoutCartController {
         if (!available) {
             return success(false);
         }
-        cartService.addCart(userId, addReqVO.getMerchantId(), addReqVO.getDishId(),
+        cartService.addCart(userId, addReqVO.getMerchantId(), addReqVO.getLunchBoxId(), addReqVO.getDishId(),
                 addReqVO.getCount(), addReqVO.getSpecType());
         return success(true);
     }
@@ -165,7 +169,16 @@ public class AppTakeoutCartController {
                 return cartItem;
             }).toList();
             group.setItems(cartItems);
-            group.setSubtotal(cartItems.stream().mapToInt(AppCartSettlementRespVO.CartItem::getSubtotal).sum());
+            int dishSubtotal = cartItems.stream().mapToInt(AppCartSettlementRespVO.CartItem::getSubtotal).sum();
+            Long lunchBoxId = entry.getValue().get(0).getLunchBoxId();
+            int boxPrice = 0;
+            if (lunchBoxId != null && lunchBoxId > 0) {
+                LunchBoxDO box = lunchBoxService.getLunchBox(lunchBoxId);
+                if (box != null && box.getPrice() != null) {
+                    boxPrice = box.getPrice();
+                }
+            }
+            group.setSubtotal(dishSubtotal + boxPrice);
             merchantGroupList.add(group);
         }
         respVO.setMerchantGroups(merchantGroupList);

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishPageReqVO;
 import cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishSaveReqVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.dish.DishMapper;
+import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -37,12 +38,19 @@ public class DishServiceImpl implements DishService {
     @Resource
     private MerchantService merchantService;
 
+    @Resource
+    private LunchBoxService lunchBoxService;
+
     @Override
     public Long createDish(@Valid DishSaveReqVO createReqVO) {
         // 校验商家存在
         merchantService.validateMerchantExists(createReqVO.getMerchantId());
-        // 校验菜品名称唯一
-        validateDishNameUnique(createReqVO.getMerchantId(), null, createReqVO.getName());
+        if (createReqVO.getLunchBoxId() == null) {
+            throw exception(LUNCH_BOX_REQUIRED);
+        }
+        lunchBoxService.validateLunchBoxOwned(createReqVO.getMerchantId(), createReqVO.getLunchBoxId());
+        // 校验菜品名称唯一（同商家同餐盒）
+        validateDishNameUnique(createReqVO.getMerchantId(), createReqVO.getLunchBoxId(), null, createReqVO.getName());
         
         // 插入
         DishDO dish = BeanUtils.toBean(createReqVO, DishDO.class);
@@ -67,14 +75,22 @@ public class DishServiceImpl implements DishService {
     @Override
     public void updateDish(@Valid DishSaveReqVO updateReqVO) {
         // 校验存在
-        validateDishExists(updateReqVO.getId());
+        DishDO existing = getDish(updateReqVO.getId());
+        if (existing == null) {
+            throw exception(DISH_NOT_EXISTS);
+        }
         // 校验商家存在
         merchantService.validateMerchantExists(updateReqVO.getMerchantId());
+        Long lunchBoxId = updateReqVO.getLunchBoxId() != null ? updateReqVO.getLunchBoxId() : existing.getLunchBoxId();
+        if (lunchBoxId != null) {
+            lunchBoxService.validateLunchBoxOwned(updateReqVO.getMerchantId(), lunchBoxId);
+        }
         // 校验菜品名称唯一
-        validateDishNameUnique(updateReqVO.getMerchantId(), updateReqVO.getId(), updateReqVO.getName());
+        validateDishNameUnique(updateReqVO.getMerchantId(), lunchBoxId, updateReqVO.getId(), updateReqVO.getName());
         
         // 更新
         DishDO updateObj = BeanUtils.toBean(updateReqVO, DishDO.class);
+        updateObj.setLunchBoxId(lunchBoxId);
         dishMapper.updateById(updateObj);
     }
 
@@ -86,8 +102,10 @@ public class DishServiceImpl implements DishService {
         dishMapper.deleteById(id);
     }
 
-    private void validateDishNameUnique(Long merchantId, Long id, String name) {
-        DishDO dish = dishMapper.selectByMerchantIdAndName(merchantId, name);
+    private void validateDishNameUnique(Long merchantId, Long lunchBoxId, Long id, String name) {
+        DishDO dish = lunchBoxId != null
+                ? dishMapper.selectByMerchantIdAndLunchBoxIdAndName(merchantId, lunchBoxId, name)
+                : dishMapper.selectByMerchantIdAndName(merchantId, name);
         if (dish == null) {
             return;
         }
@@ -125,6 +143,16 @@ public class DishServiceImpl implements DishService {
     @Override
     public List<DishDO> getDishListByMerchantId(Long merchantId) {
         return dishMapper.selectListByMerchantId(merchantId);
+    }
+
+    @Override
+    public List<DishDO> getDishListByMerchantIdAndLunchBoxId(Long merchantId, Long lunchBoxId) {
+        return dishMapper.selectListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId);
+    }
+
+    @Override
+    public List<DishDO> getManageDishListByMerchantIdAndLunchBoxId(Long merchantId, Long lunchBoxId) {
+        return dishMapper.selectAllByMerchantIdAndLunchBoxId(merchantId, lunchBoxId);
     }
 
     @Override

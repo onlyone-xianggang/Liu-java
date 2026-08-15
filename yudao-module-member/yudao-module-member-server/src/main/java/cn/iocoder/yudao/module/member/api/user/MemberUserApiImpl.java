@@ -64,4 +64,10 @@ public class MemberUserApiImpl implements MemberUserApi {
         return success(true);
     }
 
+    @Override
+    public CommonResult<Boolean> updateUserLunchBoxId(Long userId, Long lunchBoxId) {
+        userService.updateUserLunchBoxId(userId, lunchBoxId);
+        return success(true);
+    }
+
 }

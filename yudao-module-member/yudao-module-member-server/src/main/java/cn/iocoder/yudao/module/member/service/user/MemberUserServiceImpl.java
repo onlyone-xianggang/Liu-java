@@ -328,4 +328,13 @@ public class MemberUserServiceImpl implements MemberUserService {
                 .build());
     }
 
+    @Override
+    public void updateUserLunchBoxId(Long userId, Long lunchBoxId) {
+        validateUserExists(userId);
+        memberUserMapper.updateById(MemberUserDO.builder()
+                .id(userId)
+                .lunchBoxId(lunchBoxId)
+                .build());
+    }
+
 }

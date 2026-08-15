@@ -66,4 +66,11 @@ public interface MemberUserApi {
     CommonResult<Boolean> updateUserDeliveryPointId(@RequestParam("userId") Long userId,
                                                     @RequestParam("deliveryPointId") Long deliveryPointId);
 
+    @PutMapping(PREFIX + "/update-lunch-box")
+    @Operation(summary = "更新用户默认餐盒")
+    @Parameter(name = "userId", description = "用户编号", required = true, example = "1")
+    @Parameter(name = "lunchBoxId", description = "餐盒编号", required = true, example = "12")
+    CommonResult<Boolean> updateUserLunchBoxId(@RequestParam("userId") Long userId,
+                                               @RequestParam("lunchBoxId") Long lunchBoxId);
+
 }

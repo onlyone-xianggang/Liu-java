@@ -16,6 +16,9 @@ public class AppDishRespVO {
     @Schema(description = "商家ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long merchantId;
 
+    @Schema(description = "所属餐盒ID", example = "12")
+    private Long lunchBoxId;
+
     @Schema(description = "菜品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "宫保鸡丁")
     private String name;
 

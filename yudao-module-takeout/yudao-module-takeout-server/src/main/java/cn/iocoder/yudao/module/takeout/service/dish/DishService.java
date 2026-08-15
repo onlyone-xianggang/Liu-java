@@ -71,6 +71,16 @@ public interface DishService {
     List<DishDO> getDishListByMerchantId(Long merchantId);
 
     /**
+     * 获得商家指定餐盒下的上架菜品列表
+     */
+    List<DishDO> getDishListByMerchantIdAndLunchBoxId(Long merchantId, Long lunchBoxId);
+
+    /**
+     * 获得商家指定餐盒下全部菜品（含下架，店主管理用）
+     */
+    List<DishDO> getManageDishListByMerchantIdAndLunchBoxId(Long merchantId, Long lunchBoxId);
+
+    /**
      * 获得菜系的菜品列表
      *
      * @param merchantCuisineId 商家菜系ID

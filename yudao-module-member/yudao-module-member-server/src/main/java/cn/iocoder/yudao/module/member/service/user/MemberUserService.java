@@ -195,4 +195,12 @@ public interface MemberUserService {
      */
     void updateUserDeliveryPointId(Long userId, Long deliveryPointId);
 
+    /**
+     * 更新用户默认餐盒
+     *
+     * @param userId     用户编号
+     * @param lunchBoxId 餐盒编号
+     */
+    void updateUserLunchBoxId(Long userId, Long lunchBoxId);
+
 }

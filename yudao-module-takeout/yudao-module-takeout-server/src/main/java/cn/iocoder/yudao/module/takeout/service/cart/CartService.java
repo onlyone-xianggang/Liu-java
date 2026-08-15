@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface CartService {
 
-    Long addCart(Long userId, Long merchantId, Long dishId, Integer quantity, String specification);
+    Long addCart(Long userId, Long merchantId, Long lunchBoxId, Long dishId, Integer quantity, String specification);
 
     void updateCartQuantity(Long userId, Long id, Integer quantity);
 

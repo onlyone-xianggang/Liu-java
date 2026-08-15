@@ -30,6 +30,11 @@ public interface ErrorCodeConstants {
     ErrorCode DISH_NOT_EXISTS = new ErrorCode(2_100_004_001, "菜品不存在");
     ErrorCode DISH_NAME_DUPLICATE = new ErrorCode(2_100_004_002, "菜品名称已存在");
     ErrorCode DISH_STATUS_INVALID = new ErrorCode(2_100_004_003, "菜品状态不正确");
+    ErrorCode DISH_LUNCH_BOX_MISMATCH = new ErrorCode(2_100_004_004, "菜品不属于所选餐盒");
+    ErrorCode LUNCH_BOX_NOT_EXISTS = new ErrorCode(2_100_004_005, "餐盒不存在");
+    ErrorCode LUNCH_BOX_DISABLED = new ErrorCode(2_100_004_006, "餐盒已停用");
+    ErrorCode LUNCH_BOX_HAS_DISHES = new ErrorCode(2_100_004_007, "餐盒下仍有菜品，无法删除");
+    ErrorCode LUNCH_BOX_REQUIRED = new ErrorCode(2_100_004_008, "请先选择餐盒");
 
     // ========== 饮品分类模块 2-100-005-000 ==========
     ErrorCode BEVERAGE_CATEGORY_NOT_EXISTS = new ErrorCode(2_100_005_001, "饮品分类不存在");

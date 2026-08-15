@@ -23,4 +23,7 @@ public class AppMemberUserUpdateReqVO {
     @Schema(description = "默认取餐点编号", example = "1")
     private Long deliveryPointId;
 
+    @Schema(description = "默认餐盒编号", example = "12")
+    private Long lunchBoxId;
+
 }
