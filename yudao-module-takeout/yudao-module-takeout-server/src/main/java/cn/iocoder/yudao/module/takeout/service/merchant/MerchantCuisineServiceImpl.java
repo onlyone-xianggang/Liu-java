@@ -42,12 +42,12 @@ public class MerchantCuisineServiceImpl implements MerchantCuisineService {
     public Long createMerchantCuisine(@Valid MerchantCuisineSaveReqVO createReqVO) {
         // 校验商家存在
         merchantService.validateMerchantExists(createReqVO.getMerchantId());
-        // 校验菜系存在
-        cuisineCategoryService.validateCuisineCategoryExists(createReqVO.getCuisineId());
-        // 校验商家菜系关联唯一
+        // 菜系 ID / 名称由店主自主填写，不再强制绑定平台预设菜系表
+        String name = normalizeName(createReqVO.getName());
+        createReqVO.setName(name);
+        // 校验本店菜系 ID、名称不与历史记录冲突
         validateMerchantCuisineUnique(createReqVO.getMerchantId(), createReqVO.getCuisineId(), null);
-        // 校验商家菜系名称唯一
-        validateMerchantCuisineNameUnique(createReqVO.getMerchantId(), null, createReqVO.getName());
+        validateMerchantCuisineNameUnique(createReqVO.getMerchantId(), null, name);
         
         // 插入
         MerchantCuisineDO merchantCuisine = BeanUtils.toBean(createReqVO, MerchantCuisineDO.class);
@@ -62,12 +62,11 @@ public class MerchantCuisineServiceImpl implements MerchantCuisineService {
         validateMerchantCuisineExists(updateReqVO.getId());
         // 校验商家存在
         merchantService.validateMerchantExists(updateReqVO.getMerchantId());
-        // 校验菜系存在
-        cuisineCategoryService.validateCuisineCategoryExists(updateReqVO.getCuisineId());
-        // 校验商家菜系关联唯一
+        String name = normalizeName(updateReqVO.getName());
+        updateReqVO.setName(name);
+        // 校验本店菜系 ID、名称不与历史记录冲突
         validateMerchantCuisineUnique(updateReqVO.getMerchantId(), updateReqVO.getCuisineId(), updateReqVO.getId());
-        // 校验商家菜系名称唯一
-        validateMerchantCuisineNameUnique(updateReqVO.getMerchantId(), updateReqVO.getId(), updateReqVO.getName());
+        validateMerchantCuisineNameUnique(updateReqVO.getMerchantId(), updateReqVO.getId(), name);
         
         // 更新
         MerchantCuisineDO updateObj = BeanUtils.toBean(updateReqVO, MerchantCuisineDO.class);
@@ -89,10 +88,10 @@ public class MerchantCuisineServiceImpl implements MerchantCuisineService {
         }
         // 如果 id 为空，说明不用比较是否为相同 id 的关联
         if (id == null) {
-            throw exception(MERCHANT_NAME_DUPLICATE); // 可以增加专门的错误码
+            throw exception(MERCHANT_CUISINE_DUPLICATE);
         }
         if (!merchantCuisine.getId().equals(id)) {
-            throw exception(MERCHANT_NAME_DUPLICATE); // 可以增加专门的错误码
+            throw exception(MERCHANT_CUISINE_DUPLICATE);
         }
     }
 
@@ -103,23 +102,47 @@ public class MerchantCuisineServiceImpl implements MerchantCuisineService {
         }
         // 如果 id 为空，说明不用比较是否为相同 id 的菜系
         if (id == null) {
-            throw exception(MERCHANT_NAME_DUPLICATE); // 可以增加专门的错误码
+            throw exception(MERCHANT_CUISINE_NAME_DUPLICATE);
         }
         if (!merchantCuisine.getId().equals(id)) {
-            throw exception(MERCHANT_NAME_DUPLICATE); // 可以增加专门的错误码
+            throw exception(MERCHANT_CUISINE_NAME_DUPLICATE);
         }
+    }
+
+    private static String normalizeName(String name) {
+        return name == null ? null : name.trim();
     }
 
     @Override
     public void validateMerchantCuisineExists(Long id) {
         if (merchantCuisineMapper.selectById(id) == null) {
-            throw exception(MERCHANT_NOT_EXISTS); // 可以增加专门的错误码
+            throw exception(MERCHANT_CUISINE_NOT_EXISTS);
         }
     }
 
     @Override
     public MerchantCuisineDO getMerchantCuisine(Long id) {
         return merchantCuisineMapper.selectById(id);
+    }
+
+    @Override
+    public MerchantCuisineDO resolveMerchantCuisine(Long merchantId, Long cuisineRef) {
+        if (merchantId == null || cuisineRef == null) {
+            return null;
+        }
+        MerchantCuisineDO byId = merchantCuisineMapper.selectById(cuisineRef);
+        if (byId != null && merchantId.equals(byId.getMerchantId())) {
+            return byId;
+        }
+        return merchantCuisineMapper.selectByMerchantIdAndCuisineId(merchantId, cuisineRef);
+    }
+
+    @Override
+    public MerchantCuisineDO getMerchantCuisineByName(Long merchantId, String name) {
+        if (merchantId == null || name == null || name.isBlank()) {
+            return null;
+        }
+        return merchantCuisineMapper.selectByMerchantIdAndName(merchantId, name.trim());
     }
 
     @Override

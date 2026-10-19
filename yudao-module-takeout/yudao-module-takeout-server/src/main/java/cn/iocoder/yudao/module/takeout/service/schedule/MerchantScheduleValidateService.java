@@ -5,11 +5,11 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.schedule.MerchantScheduleO
 import cn.iocoder.yudao.module.takeout.dal.mysql.order.OrderMapper;
 import cn.iocoder.yudao.module.takeout.dal.mysql.schedule.MerchantScheduleMapper;
 import cn.iocoder.yudao.module.takeout.dal.mysql.schedule.MerchantScheduleOverrideMapper;
+import cn.iocoder.yudao.module.takeout.service.deliveryslot.DeliverySlotService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.ORDER_MEAL_QUOTA_EXCEEDED;
@@ -30,16 +30,18 @@ public class MerchantScheduleValidateService {
     @Resource
     private OrderMapper orderMapper;
 
+    @Resource
+    private DeliverySlotService deliverySlotService;
+
     public void validateOrderMealTime(Long merchantId, Integer mealType, LocalDate expectedDate) {
         if (merchantId == null || mealType == null || expectedDate == null) {
             return;
         }
+        deliverySlotService.validateSelected(mealType, expectedDate);
         MerchantScheduleDO schedule = resolveEffectiveSchedule(merchantId, mealType, expectedDate);
         if (schedule == null) {
             return;
         }
-
-        validateDateAndTimeWindow(schedule, expectedDate);
         validateMaxOrders(schedule, merchantId, mealType, expectedDate);
     }
 
@@ -90,28 +92,6 @@ public class MerchantScheduleValidateService {
             return null;
         }
         return base;
-    }
-
-    private void validateDateAndTimeWindow(MerchantScheduleDO schedule, LocalDate expectedDate) {
-        LocalDate today = LocalDate.now();
-        if (expectedDate.isBefore(today)) {
-            throw exception(ORDER_MEAL_TIME_NOT_ALLOWED);
-        }
-
-        int orderBeforeDays = schedule.getOrderBeforeDays() != null ? schedule.getOrderBeforeDays() : 2;
-        if (expectedDate.isAfter(today.plusDays(orderBeforeDays))) {
-            throw exception(ORDER_MEAL_TIME_NOT_ALLOWED);
-        }
-
-        if (expectedDate.equals(today)) {
-            LocalTime now = LocalTime.now();
-            if (schedule.getStartTime() != null && now.isBefore(schedule.getStartTime())) {
-                throw exception(ORDER_MEAL_TIME_NOT_ALLOWED);
-            }
-            if (schedule.getEndTime() != null && now.isAfter(schedule.getEndTime())) {
-                throw exception(ORDER_MEAL_TIME_NOT_ALLOWED);
-            }
-        }
     }
 
     private void validateMaxOrders(MerchantScheduleDO schedule, Long merchantId, Integer mealType,

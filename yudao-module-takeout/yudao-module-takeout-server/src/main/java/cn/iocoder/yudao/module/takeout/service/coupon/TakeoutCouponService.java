@@ -13,7 +13,23 @@ public interface TakeoutCouponService {
 
     boolean receiveCoupon(Long userId, Long templateId);
 
+    /**
+     * 抽奖中奖直接发卡（不依赖优惠券模板）：
+     * CASH→满减 type2 / 24h；COUPON→折扣 type1 / 72h；GIFT→礼品 type3 / 72h
+     *
+     * @return 用户券 ID，非卡券奖项返回 null
+     */
+    Long grantLotteryPrizeCard(Long userId, String prizeType, String prizeName, Integer prizeValue, Long lotteryRecordId);
+
     PageResult<AppUserCouponRespVO> getMyCouponPage(Long userId, AppUserCouponPageReqVO pageReqVO);
+
+    /** 现有卡券：未使用且未过期 */
+    PageResult<AppUserCouponRespVO> getMyValidCoupons(Long userId, AppUserCouponPageReqVO pageReqVO);
+
+    /**
+     * 已使用/已过期卡券：过期或使用后仍展示 30 天（720 小时）
+     */
+    PageResult<AppUserCouponRespVO> getMyInvalidCoupons(Long userId, AppUserCouponPageReqVO pageReqVO);
 
     List<AppUserCouponRespVO> getAvailableCoupons(Long userId, Long merchantId, Integer amount);
 

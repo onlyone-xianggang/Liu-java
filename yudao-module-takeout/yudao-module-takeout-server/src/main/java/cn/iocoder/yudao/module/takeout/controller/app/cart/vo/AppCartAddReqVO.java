@@ -28,8 +28,10 @@ public class AppCartAddReqVO {
     @Min(value = 1, message = "商品数量必须大于等于 1")
     private Integer count;
 
-    @Schema(description = "商品价格（分）", requiredMode = Schema.RequiredMode.REQUIRED, example = "2800")
-    @NotNull(message = "商品价格不能为空")
+    @Schema(description = "一格价/饮品价（分）。与菜单 framePrice 同一字段", example = "2800")
+    private Integer framePrice;
+
+    @Schema(description = "商品价格（分），兼容旧客户端，请改用 framePrice", example = "2800")
     private Integer price;
 
     @Schema(description = "规格类型", example = "standard")

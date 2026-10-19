@@ -298,8 +298,9 @@ public class AppTakeoutHomeController {
             List<HomepageConfigDO> productConfigs =
                     homepageConfigService.getHomepageConfigListByMerchantAndType(merchantId, 3);
             if (productConfigs != null && !productConfigs.isEmpty()) {
+                Map<Long, String> cuisineNameMap = cuisineNameMap(merchantId);
                 List<AppRecommendationRespVO> fromConfig = productConfigs.stream()
-                        .map(this::parseRecommendationFromConfig)
+                        .map(config -> parseRecommendationFromConfig(config, cuisineNameMap))
                         .filter(vo -> vo != null && vo.getName() != null)
                         .collect(Collectors.toList());
                 if (!fromConfig.isEmpty()) {
@@ -308,37 +309,9 @@ public class AppTakeoutHomeController {
             }
 
             List<DishDO> dishList = dishService.getRecommendedDishList(merchantId, 3);
-            Map<Long, String> cuisineNameMap = merchantCuisineService
-                    .getMerchantCuisineListByMerchantId(merchantId)
-                    .stream()
-                    .collect(Collectors.toMap(MerchantCuisineDO::getId, MerchantCuisineDO::getName, (a, b) -> a));
+            Map<Long, String> cuisineNameMap = cuisineNameMap(merchantId);
             return dishList.stream()
-                    .map(dish -> {
-                        AppRecommendationRespVO recommendationVO = new AppRecommendationRespVO();
-                        recommendationVO.setId(dish.getId());
-                        recommendationVO.setName(dish.getName());
-                        Long merchantCuisineId = dish.getMerchantCuisineId();
-                        recommendationVO.setCuisine(merchantCuisineId != null ? merchantCuisineId.intValue() : 1);
-                        if (merchantCuisineId != null) {
-                            recommendationVO.setCuisineName(cuisineNameMap.get(merchantCuisineId));
-                        }
-                        recommendationVO.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
-                        if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
-                            recommendationVO.setImg(dish.getCoverImages().get(0));
-                        } else {
-                            recommendationVO.setImg(getDefaultDishImage());
-                        }
-                        BigDecimal price = null;
-                        if (dish.getStandardPrice() != null) {
-                            price = new BigDecimal(dish.getStandardPrice()).divide(new BigDecimal(100));
-                        } else if (dish.getBeveragePrice() != null) {
-                            price = new BigDecimal(dish.getBeveragePrice()).divide(new BigDecimal(100));
-                        } else {
-                            price = new BigDecimal("0.00");
-                        }
-                        recommendationVO.setPrice(price);
-                        return recommendationVO;
-                    })
+                    .map(dish -> toRecommendation(dish, cuisineNameMap))
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("获取今日推荐失败", e);
@@ -346,51 +319,95 @@ public class AppTakeoutHomeController {
         }
     }
 
-    private AppRecommendationRespVO parseRecommendationFromConfig(HomepageConfigDO config) {
+    private AppRecommendationRespVO parseRecommendationFromConfig(HomepageConfigDO config,
+                                                                   Map<Long, String> cuisineNameMap) {
         Map<String, Object> configData = config.getConfigData();
         if (configData == null || configData.isEmpty()) {
             return null;
         }
-        AppRecommendationRespVO vo = new AppRecommendationRespVO();
         Object dishIdObj = configData.get("dishId");
         if (dishIdObj != null) {
             Long dishId = Long.valueOf(dishIdObj.toString());
-            vo.setId(dishId);
             DishDO dish = dishService.getDish(dishId);
             if (dish != null) {
-                vo.setName(dish.getName());
-                vo.setPrompt(dish.getDescription() != null ? dish.getDescription() : "美味佳肴，值得品尝");
-                if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
-                    vo.setImg(dish.getCoverImages().get(0));
-                }
-                if (dish.getStandardPrice() != null) {
-                    vo.setPrice(new BigDecimal(dish.getStandardPrice()).divide(new BigDecimal(100)));
-                } else if (dish.getBeveragePrice() != null) {
-                    vo.setPrice(new BigDecimal(dish.getBeveragePrice()).divide(new BigDecimal(100)));
-                }
-                if (dish.getMerchantCuisineId() != null) {
-                    vo.setCuisine(dish.getMerchantCuisineId().intValue());
-                }
+                // 首页配置只决定推荐哪道菜；名称、图片、价格、描述以菜品当前数据为准
+                return toRecommendation(dish, cuisineNameMap);
             }
+            // 菜品已删除时不再回退配置快照，避免首页继续展示旧图旧价
+            return null;
         }
+        AppRecommendationRespVO vo = new AppRecommendationRespVO();
         Object nameObj = configData.get("name");
-        if (nameObj != null && (vo.getName() == null || vo.getName().isEmpty())) {
+        if (nameObj != null) {
             vo.setName(nameObj.toString());
         }
         Object imgObj = configData.get("img");
-        if (imgObj != null) {
-            vo.setImg(imgObj.toString());
+        vo.setImg(imgObj != null && !imgObj.toString().isBlank() ? imgObj.toString() : getDefaultDishImage());
+        vo.setPrompt("店主精选推荐");
+        vo.setPrice(new BigDecimal("0.00"));
+        return vo.getName() != null && !vo.getName().isEmpty() ? vo : null;
+    }
+
+    private Map<Long, String> cuisineNameMap(Long merchantId) {
+        if (merchantId == null) {
+            return Map.of();
         }
-        if (vo.getImg() == null || vo.getImg().isEmpty()) {
+        return merchantCuisineService.getMerchantCuisineListByMerchantId(merchantId)
+                .stream()
+                .collect(Collectors.toMap(MerchantCuisineDO::getId, MerchantCuisineDO::getName, (a, b) -> a));
+    }
+
+    private AppRecommendationRespVO toRecommendation(DishDO dish, Map<Long, String> cuisineNameMap) {
+        AppRecommendationRespVO vo = new AppRecommendationRespVO();
+        vo.setId(dish.getId());
+        vo.setName(dish.getName());
+        Long merchantCuisineId = dish.getMerchantCuisineId();
+        vo.setCuisine(merchantCuisineId != null ? merchantCuisineId.intValue() : 1);
+        if (merchantCuisineId != null && cuisineNameMap != null) {
+            vo.setCuisineName(cuisineNameMap.get(merchantCuisineId));
+        }
+        String prompt = firstText(dish.getDescription(), dish.getTips());
+        vo.setPrompt(prompt != null ? prompt : "美味佳肴，值得品尝");
+        if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()
+                && dish.getCoverImages().get(0) != null && !dish.getCoverImages().get(0).isBlank()) {
+            vo.setImg(dish.getCoverImages().get(0));
+        } else {
             vo.setImg(getDefaultDishImage());
         }
-        if (vo.getPrompt() == null) {
-            vo.setPrompt("店主精选推荐");
+        vo.setPrice(fenToYuan(firstPositive(dish.getFramePrice(), dish.getStandardPrice(),
+                dish.getBeveragePrice(), dish.getSmallPortionPrice())));
+        return vo;
+    }
+
+    private static String firstText(String... values) {
+        if (values == null) {
+            return null;
         }
-        if (vo.getPrice() == null) {
-            vo.setPrice(new BigDecimal("0.00"));
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
         }
-        return vo.getName() != null ? vo : null;
+        return null;
+    }
+
+    private static Integer firstPositive(Integer... values) {
+        if (values == null) {
+            return null;
+        }
+        for (Integer value : values) {
+            if (value != null && value > 0) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static BigDecimal fenToYuan(Integer fen) {
+        if (fen == null || fen <= 0) {
+            return new BigDecimal("0.00");
+        }
+        return new BigDecimal(fen).divide(new BigDecimal(100));
     }
 
 

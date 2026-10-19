@@ -307,6 +307,12 @@ knife4j:
       - name: iot-server
         service-name: iot-server
         url: /admin-api/iot/v3/api-docs
+      - name: takeout-server
+        service-name: takeout-server
+        url: /admin-api/takeout/v3/api-docs
+      - name: takeout-server-app
+        service-name: takeout-server
+        url: /app-api/takeout/v3/api-docs
 
 --- #################### 芋道相关配置 ####################
 

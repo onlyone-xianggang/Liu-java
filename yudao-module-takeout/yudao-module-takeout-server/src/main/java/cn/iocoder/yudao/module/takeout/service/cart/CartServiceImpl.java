@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.takeout.service.cart;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.cart.CartDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.lunchbox.LunchBoxDO;
 import cn.iocoder.yudao.module.takeout.dal.mysql.cart.CartMapper;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
@@ -31,16 +30,13 @@ public class CartServiceImpl implements CartService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long addCart(Long userId, Long merchantId, Long lunchBoxId, Long dishId, Integer quantity, String specification) {
-        LunchBoxDO lunchBox = lunchBoxService.validateEnabledLunchBox(merchantId, lunchBoxId);
+        lunchBoxService.validateEnabledLunchBox(merchantId, lunchBoxId);
         DishDO dish = dishService.getDish(dishId);
         if (dish == null || dish.getStatus() == null || dish.getStatus() != 1) {
             throw exception(DISH_NOT_EXISTS);
         }
         if (!merchantId.equals(dish.getMerchantId())) {
             throw exception(DISH_NOT_EXISTS);
-        }
-        if (dish.getLunchBoxId() == null || !lunchBox.getId().equals(dish.getLunchBoxId())) {
-            throw exception(DISH_LUNCH_BOX_MISMATCH);
         }
 
         // 切换餐盒：清空该用户购物车后再加购

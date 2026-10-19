@@ -13,10 +13,22 @@ import java.util.List;
  */
 public interface LotteryRecordService {
 
-    /** App 端强制：每日免费抽奖次数 */
+    /** App 端强制：每日免费抽奖次数（普通用户） */
     int DAILY_FREE_CAP = 1;
+    /** 测试账号每日免费抽奖次数 */
+    int TEST_DAILY_FREE_CAP = 1000;
     /** App 端强制：每日广告获取抽奖机会上限 */
     int DAILY_AD_GRANT_CAP = 10;
+
+    /**
+     * 用户当日免费抽奖额度（普通 1，测试账号 10000）
+     */
+    int getDailyFreeCap(Long userId);
+
+    /**
+     * 用户当日剩余可抽次数（免费剩余 + 广告剩余），config / today-count / draw 必须共用
+     */
+    int getRemainingChances(Long userId, Long activityId);
 
     /**
      * 获得用户抽奖记录

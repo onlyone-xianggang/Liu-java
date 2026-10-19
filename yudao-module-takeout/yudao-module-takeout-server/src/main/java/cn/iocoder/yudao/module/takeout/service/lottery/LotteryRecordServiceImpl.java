@@ -68,6 +68,56 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     @Resource
     private TakeoutOrderProperties takeoutOrderProperties;
 
+    @Resource
+    private cn.iocoder.yudao.module.takeout.dal.mysql.order.OrderMapper orderMapper;
+
+    @Resource
+    private cn.iocoder.yudao.module.member.api.user.MemberUserApi memberUserApi;
+
+    /**
+     * 测试用手机号：每日免费额度 {@link #TEST_DAILY_FREE_CAP}（按手机号匹配，避免 userId 漂移）
+     */
+    private static final java.util.Set<String> TEST_LOTTERY_MOBILES = java.util.Set.of(
+            "17341574887",
+            "18166253250",
+            "18166253520",
+            "15601691388"
+    );
+
+    @Override
+    public int getDailyFreeCap(Long userId) {
+        if (userId != null && isTestLotteryUser(userId)) {
+            return TEST_DAILY_FREE_CAP;
+        }
+        return DAILY_FREE_CAP;
+    }
+
+    private boolean isTestLotteryUser(Long userId) {
+        try {
+            var user = memberUserApi.getUser(userId).getCheckedData();
+            if (user != null && user.getMobile() != null
+                    && TEST_LOTTERY_MOBILES.contains(user.getMobile().trim())) {
+                return true;
+            }
+        } catch (Exception e) {
+            log.warn("[isTestLotteryUser] 查询用户手机号失败 userId={}", userId, e);
+        }
+        return false;
+    }
+
+    @Override
+    public int getRemainingChances(Long userId, Long activityId) {
+        // 与 totalChances / today-count 同源：仅免费额度剩余（广告次数单独走 watch-ad）
+        if (userId == null || activityId == null) {
+            return getDailyFreeCap(userId);
+        }
+        LocalDate today = LocalDate.now();
+        UserLotteryCountDO userCount = userLotteryCountMapper.selectByUserIdAndActivityIdAndDate(
+                userId, activityId, today);
+        int freeUsed = userCount != null && userCount.getFreeCount() != null ? userCount.getFreeCount() : 0;
+        return Math.max(0, getDailyFreeCap(userId) - freeUsed);
+    }
+
     @Override
     public LotteryRecordDO getLotteryRecord(Long id) {
         return lotteryRecordMapper.selectById(id);
@@ -120,10 +170,12 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
             throw exception(LOTTERY_COUNT_LIMIT);
         }
 
-        // 3. 解析奖品配置并执行抽奖算法
-        PrizeResult prizeResult = executeLotteryAlgorithm(activity.getPrizeConfig());
+        // 3. 解析奖品配置并执行抽奖算法（内置转盘 + 现金券动态配额）
+        PrizeResult prizeResult = executeLotteryAlgorithm(userId, activity);
 
         // 4. 创建抽奖记录
+        boolean winning = prizeResult.isWinning();
+        boolean again = "AGAIN".equalsIgnoreCase(prizeResult.getPrizeType());
         LotteryRecordDO lotteryRecord = LotteryRecordDO.builder()
                 .userId(userId)
                 .activityId(activityId)
@@ -133,13 +185,18 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
                 .prizeName(prizeResult.getPrizeName())
                 .prizeValue(prizeResult.getPrizeValue())
                 .prizeDetail(prizeResult.getPrizeDetail())
-                .isWinning(prizeResult.isWinning() ? 1 : 0)
-                .status(prizeResult.isWinning() ? 0 : 2) // 中奖：待领取，未中奖：已过期
+                .isWinning(winning ? 1 : 0)
+                // 再来一次 / 谢谢参与：无需领取；其他中奖待领取
+                .status(winning && !again ? 0 : 2)
                 .build();
         lotteryRecordMapper.insert(lotteryRecord);
 
         // 5. 更新用户抽奖次数统计
         updateUserLotteryCount(userId, activityId, type);
+        // 再来一次：回补一次同类型抽奖机会
+        if (again) {
+            grantAgainChance(userId, activityId, type);
+        }
 
         log.info("[doLottery] 用户 {} 在活动 {} 进行 {} 类型抽奖，结果：{}",
                 userId, activityId, type, prizeResult.isWinning() ? "中奖" : "未中奖");
@@ -196,6 +253,9 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         result.put("adRemainingGrant", DAILY_AD_GRANT_CAP - granted);
         result.put("adRemainingDraw", Math.max(0, granted - usedAd));
         result.put("adDailyLimit", DAILY_AD_GRANT_CAP);
+        // 与 config / today-count 对齐的总剩余次数
+        result.put("remainingChances", getRemainingChances(userId, activityId));
+        result.put("chances", getRemainingChances(userId, activityId));
         return result;
     }
 
@@ -229,15 +289,19 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
                 .build();
         lotteryRecordMapper.updateById(updateObj);
 
-        if ("POINTS".equalsIgnoreCase(record.getPrizeType()) && record.getPrizeValue() != null && record.getPrizeValue() > 0) {
+        String prizeType = record.getPrizeType();
+        if ("POINTS".equalsIgnoreCase(prizeType) && record.getPrizeValue() != null && record.getPrizeValue() > 0) {
+            // 抽奖积分直接入会员积分账户，永久有效
             takeoutPointsService.addPoints(userId, record.getPrizeValue(), "抽奖获得积分", null,
                     String.valueOf(recordId));
-        } else if ("COUPON".equalsIgnoreCase(record.getPrizeType())) {
-            Long templateId = resolveCouponTemplateId(record);
-            if (templateId != null) {
-                takeoutCouponService.receiveCoupon(userId, templateId);
-            } else {
-                log.warn("[claimPrize] COUPON 奖品缺少模板 ID，记录ID：{}", recordId);
+        } else if ("CASH".equalsIgnoreCase(prizeType)
+                || "COUPON".equalsIgnoreCase(prizeType)
+                || "GIFT".equalsIgnoreCase(prizeType)) {
+            // 与转盘奖项绑定：中奖即发卡，无需后台建模板/发券/领券
+            Long couponId = takeoutCouponService.grantLotteryPrizeCard(
+                    userId, prizeType, record.getPrizeName(), record.getPrizeValue(), recordId);
+            if (couponId == null) {
+                log.warn("[claimPrize] 发卡失败 type={} recordId={}", prizeType, recordId);
             }
         }
 
@@ -255,9 +319,9 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
         }
 
         switch (lotteryType) {
-            case 1: // 免费：每日固定 1 次
+            case 1: // 免费：普通每日 1 次；测试账号每日 10000 次
                 int freeCount = userCount != null && userCount.getFreeCount() != null ? userCount.getFreeCount() : 0;
-                return freeCount < DAILY_FREE_CAP;
+                return freeCount < getDailyFreeCap(userId);
             case 2: // 广告：需先看广告获得次数；adCount=今日已获得；已用=当日 type=2 抽奖次数
                 int granted = userCount != null && userCount.getAdCount() != null ? userCount.getAdCount() : 0;
                 if (granted <= 0) {
@@ -306,61 +370,170 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
     }
 
     /**
-     * 执行抽奖算法
+     * 执行抽奖算法（内置奖项顺序 + 现金券动态配额）
      */
-    private PrizeResult executeLotteryAlgorithm(List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> prizeConfigList) {
+    private PrizeResult executeLotteryAlgorithm(Long userId, LotteryActivityDO activity) {
         try {
-            if (prizeConfigList == null || prizeConfigList.isEmpty()) {
-                return createDefaultPrizeResult();
-            }
-            
-            // 过滤启用的奖品
-            List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> enabledPrizes = prizeConfigList.stream()
-                    .filter(prize -> prize.getStatus() != null && prize.getStatus() == 1)
-                    .collect(java.util.stream.Collectors.toList());
-                    
+            List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> prizeConfigList =
+                    resolvePrizeConfigs(activity);
+            List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> enabledPrizes =
+                    applyCashCouponQuota(userId, activity.getId(),
+                            LotteryBuiltinPrizes.drawablePrizes(prizeConfigList));
             if (enabledPrizes.isEmpty()) {
                 return createDefaultPrizeResult();
             }
-            
-            // 生成随机数（0-1000，支持千分比概率）
-            int randomNumber = cn.hutool.core.util.RandomUtil.randomInt(0, 1000);
+
+            int total = enabledPrizes.stream()
+                    .mapToInt(p -> p.getProbability() != null ? p.getProbability() : 0)
+                    .sum();
+            if (total <= 0) {
+                return createDefaultPrizeResult();
+            }
+            int randomNumber = cn.hutool.core.util.RandomUtil.randomInt(0, total);
             int currentRange = 0;
-            
-            // 遍历奖品配置，根据概率分布确定中奖结果
             for (cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO prize : enabledPrizes) {
                 Integer probability = prize.getProbability();
-                if (probability == null) {
+                if (probability == null || probability <= 0) {
                     continue;
                 }
-                
                 if (randomNumber >= currentRange && randomNumber < currentRange + probability) {
-                    // 中奖了，检查库存
-                    Integer stock = prize.getStock();
-                    if (stock != null && stock > 0 && stock <= 0) {
-                        // 库存不足，继续下一个奖品
-                        currentRange += probability;
-                        continue;
-                    }
-                    
-                    // 构造中奖结果
+                    boolean winning = !"NONE".equalsIgnoreCase(prize.getPrizeType());
                     return PrizeResult.builder()
-                            .winning(true)
-                            .prizeType(prize.getPrizeType() != null ? prize.getPrizeType() : "COUPON")
-                            .prizeName(prize.getPrizeName() != null ? prize.getPrizeName() : "奖品")
+                            .winning(winning)
+                            .prizeType(prize.getPrizeType() != null ? prize.getPrizeType() : "NONE")
+                            .prizeName(prize.getPrizeName() != null ? prize.getPrizeName() : "谢谢参与")
                             .prizeValue(prize.getPrizeValue() != null ? prize.getPrizeValue() : 0)
                             .prizeDetail(createPrizeDetailMap(prize))
                             .build();
                 }
-                
                 currentRange += probability;
             }
-            
             return createDefaultPrizeResult();
-                    
         } catch (Exception e) {
             log.error("[executeLotteryAlgorithm] 抽奖算法执行异常", e);
             return createDefaultPrizeResult();
+        }
+    }
+
+    private List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> resolvePrizeConfigs(
+            LotteryActivityDO activity) {
+        List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> builtin =
+                LotteryBuiltinPrizes.defaultPrizeConfigs();
+        if (activity == null || activity.getPrizeConfig() == null || activity.getPrizeConfig().isEmpty()) {
+            return builtin;
+        }
+        // 活动配置若含 prizeId，则覆盖对应内置项的概率/模板；展示顺序仍用内置
+        java.util.Map<Integer, cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> byId =
+                new java.util.HashMap<>();
+        for (cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO p : activity.getPrizeConfig()) {
+            if (p != null && p.getPrizeId() != null) {
+                byId.put(p.getPrizeId(), p);
+            }
+        }
+        if (byId.isEmpty()) {
+            return builtin;
+        }
+        List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> merged = new java.util.ArrayList<>();
+        for (cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO base : builtin) {
+            cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO override = byId.get(base.getPrizeId());
+            if (override == null) {
+                merged.add(base);
+                continue;
+            }
+            merged.add(cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO.builder()
+                    .prizeId(base.getPrizeId())
+                    .prizeName(override.getPrizeName() != null ? override.getPrizeName() : base.getPrizeName())
+                    .prizeType(override.getPrizeType() != null ? override.getPrizeType() : base.getPrizeType())
+                    .prizeValue(override.getPrizeValue() != null ? override.getPrizeValue() : base.getPrizeValue())
+                    .probability(override.getProbability() != null ? override.getProbability() : base.getProbability())
+                    .stock(override.getStock() != null ? override.getStock() : base.getStock())
+                    .prizeIcon(override.getPrizeIcon() != null ? override.getPrizeIcon() : base.getPrizeIcon())
+                    .description(override.getDescription() != null ? override.getDescription() : base.getDescription())
+                    .couponTemplateId(override.getCouponTemplateId() != null
+                            ? override.getCouponTemplateId() : base.getCouponTemplateId())
+                    .status(override.getStatus() != null ? override.getStatus() : base.getStatus())
+                    .build());
+        }
+        return merged;
+    }
+
+    /**
+     * 12 元现金券：日配额 = 1 + 昨日订单/50；达上限或用户当日已中则概率并入「1积分」。
+     */
+    private List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> applyCashCouponQuota(
+            Long userId, Long activityId,
+            List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> prizes) {
+        LocalDate today = LocalDate.now();
+        Long yesterdayOrders = orderMapper.selectCountPaidOnDate(today.minusDays(1));
+        int quota = LotteryBuiltinPrizes.CASH_BASE_QUOTA
+                + (yesterdayOrders != null ? yesterdayOrders.intValue() : 0) / LotteryBuiltinPrizes.CASH_ORDERS_PER_EXTRA;
+        String cashName = "12元现金卷";
+        Long todayWins = lotteryRecordMapper.countPrizeWinsOnDate(activityId, cashName, today);
+        Long userWins = lotteryRecordMapper.countUserPrizeWinsOnDate(userId, activityId, cashName, today);
+        boolean cashDisabled = (todayWins != null && todayWins >= quota)
+                || (userWins != null && userWins > 0);
+
+        List<cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO> adjusted = new java.util.ArrayList<>();
+        int moved = 0;
+        cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO pointPrize = null;
+        for (cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO p : prizes) {
+            if (p.getPrizeId() != null && p.getPrizeId() == LotteryBuiltinPrizes.PRIZE_CASH_12 && cashDisabled) {
+                moved = p.getProbability() != null ? p.getProbability() : 0;
+                continue;
+            }
+            if (p.getPrizeId() != null && p.getPrizeId() == LotteryBuiltinPrizes.PRIZE_POINT_1) {
+                pointPrize = p;
+                continue;
+            }
+            adjusted.add(p);
+        }
+        if (pointPrize != null) {
+            int base = pointPrize.getProbability() != null ? pointPrize.getProbability() : 0;
+            adjusted.add(cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO.builder()
+                    .prizeId(pointPrize.getPrizeId())
+                    .prizeName(pointPrize.getPrizeName())
+                    .prizeType(pointPrize.getPrizeType())
+                    .prizeValue(pointPrize.getPrizeValue())
+                    .probability(base + moved)
+                    .stock(pointPrize.getStock())
+                    .prizeIcon(pointPrize.getPrizeIcon())
+                    .description(pointPrize.getDescription())
+                    .couponTemplateId(pointPrize.getCouponTemplateId())
+                    .status(pointPrize.getStatus())
+                    .build());
+        } else if (moved > 0) {
+            adjusted.add(cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO.builder()
+                    .prizeId(LotteryBuiltinPrizes.PRIZE_POINT_1)
+                    .prizeName("1积分")
+                    .prizeType("POINTS")
+                    .prizeValue(1)
+                    .probability(moved)
+                    .stock(-1)
+                    .status(1)
+                    .build());
+        }
+        return adjusted;
+    }
+
+    private void grantAgainChance(Long userId, Long activityId, Integer lotteryType) {
+        LocalDate today = LocalDate.now();
+        UserLotteryCountDO userCount = userLotteryCountMapper.selectByUserIdAndActivityIdAndDate(
+                userId, activityId, today);
+        if (userCount == null) {
+            return;
+        }
+        if (lotteryType != null && lotteryType == 2) {
+            int ad = userCount.getAdCount() != null ? userCount.getAdCount() : 0;
+            userLotteryCountMapper.updateById(UserLotteryCountDO.builder()
+                    .id(userCount.getId())
+                    .adCount(ad + 1)
+                    .build());
+        } else {
+            int free = userCount.getFreeCount() != null ? userCount.getFreeCount() : 0;
+            userLotteryCountMapper.updateById(UserLotteryCountDO.builder()
+                    .id(userCount.getId())
+                    .freeCount(Math.max(0, free - 1))
+                    .build());
         }
     }
 
@@ -368,12 +541,14 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
      * 创建默认未中奖结果
      */
     private PrizeResult createDefaultPrizeResult() {
+        java.util.Map<String, Object> detail = new java.util.HashMap<>();
+        detail.put("prizeId", LotteryBuiltinPrizes.PRIZE_THANKS);
         return PrizeResult.builder()
                 .winning(false)
                 .prizeType("NONE")
                 .prizeName("谢谢参与")
                 .prizeValue(0)
-                .prizeDetail(new java.util.HashMap<>())
+                .prizeDetail(detail)
                 .build();
     }
 
@@ -382,6 +557,9 @@ public class LotteryRecordServiceImpl implements LotteryRecordService {
      */
     private java.util.Map<String, Object> createPrizeDetailMap(cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.PrizeConfigDTO prize) {
         java.util.Map<String, Object> detailMap = new java.util.HashMap<>();
+        if (prize.getPrizeId() != null) {
+            detailMap.put("prizeId", prize.getPrizeId());
+        }
         detailMap.put("prizeType", prize.getPrizeType());
         detailMap.put("prizeName", prize.getPrizeName());
         detailMap.put("prizeValue", prize.getPrizeValue());

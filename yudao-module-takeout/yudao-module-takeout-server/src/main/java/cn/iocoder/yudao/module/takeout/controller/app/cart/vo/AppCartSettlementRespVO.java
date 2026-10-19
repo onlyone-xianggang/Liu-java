@@ -44,6 +44,27 @@ public class AppCartSettlementRespVO {
         @Schema(description = "商品列表", requiredMode = Schema.RequiredMode.REQUIRED)
         private List<CartItem> items;
 
+        @Schema(description = "餐段 1午餐/2晚餐", example = "1")
+        private Integer timeSlot;
+
+        @Schema(description = "送餐日期", example = "2026-10-06")
+        private LocalDate expectedDate;
+
+        @Schema(description = "优惠券/积分/现金券抵扣（分）", example = "0")
+        private Integer couponPrice;
+
+        @Schema(description = "商品总价（分）", example = "5600")
+        private Integer totalPrice;
+
+        @Schema(description = "配送费（分），快餐默认 0", example = "0")
+        private Integer deliveryPrice;
+
+        @Schema(description = "应付金额（分）", example = "5600")
+        private Integer payPrice;
+
+        @Schema(description = "备注")
+        private String remark;
+
         @Schema(description = "小计（分）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5600")
         private Integer subtotal;
 
@@ -85,15 +106,6 @@ public class AppCartSettlementRespVO {
 
         @Schema(description = "规格名称", example = "标准份")
         private String specName;
-
-        @Schema(description = "时段（1午餐/2晚餐）", example = "1")
-        private Integer timeSlot;
-
-        @Schema(description = "时段名称", example = "午餐")
-        private String timeSlotName;
-
-        @Schema(description = "期望取餐日期", example = "2025-01-15")
-        private LocalDate expectedDate;
 
         @Schema(description = "备注", example = "不要辣椒")
         private String remark;

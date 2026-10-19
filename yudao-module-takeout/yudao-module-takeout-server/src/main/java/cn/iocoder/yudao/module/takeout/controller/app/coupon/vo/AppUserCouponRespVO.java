@@ -79,6 +79,24 @@ public class AppUserCouponRespVO {
     @Schema(description = "是否即将过期", example = "false")
     private Boolean nearExpiry;
 
+    @Schema(description = "抽奖奖项类型：CASH/COUPON/GIFT", example = "CASH")
+    private String prizeType;
+
+    @Schema(description = "奖项展示文案（对应转盘 label）", example = "12元现金卷")
+    private String text;
+
+    @Schema(description = "抵扣参数：CASH=元；COUPON=折扣系数如0.95；GIFT=空", example = "12")
+    private Double deduct;
+
+    @Schema(description = "中奖/发卡时间")
+    private LocalDateTime winAPrizeDate;
+
+    @Schema(description = "是否过期：0否 1是", example = "0")
+    private Integer isItExpired;
+
+    @Schema(description = "使用说明 tips", example = "付款时可抵扣12元现金")
+    private String tips;
+
     // ========== 扩展方法 ==========
 
     public String getDiscountDesc() {

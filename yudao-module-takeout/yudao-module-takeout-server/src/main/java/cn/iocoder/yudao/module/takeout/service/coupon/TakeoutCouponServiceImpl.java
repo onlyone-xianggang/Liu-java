@@ -29,6 +29,13 @@ public class TakeoutCouponServiceImpl implements TakeoutCouponService {
 
     private static final Integer STATUS_UNUSED = 1;
     private static final Integer STATUS_USED = 2;
+    /** 抽奖直发券无模板，占位 template_id */
+    public static final Long LOTTERY_TEMPLATE_ID = 0L;
+    private static final int CASH_VALID_HOURS = 24;
+    private static final int COUPON_VALID_HOURS = 72;
+    private static final int GIFT_VALID_HOURS = 72;
+    /** 已使用/已过期列表保留天数（720 小时） */
+    public static final int INVALID_RETENTION_DAYS = 30;
 
     @Resource
     private CouponTemplateMapper couponTemplateMapper;
@@ -85,10 +92,122 @@ public class TakeoutCouponServiceImpl implements TakeoutCouponService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long grantLotteryPrizeCard(Long userId, String prizeType, String prizeName,
+                                      Integer prizeValue, Long lotteryRecordId) {
+        if (userId == null || prizeType == null) {
+            return null;
+        }
+        Integer type;
+        Integer value;
+        int validHours;
+        String name;
+        String text = prizeName != null ? prizeName : "";
+        switch (prizeType.toUpperCase()) {
+            case "CASH" -> {
+                type = 2; // 结算：原价减面值（分）
+                value = prizeValue != null && prizeValue > 0 ? prizeValue : 1200;
+                validHours = CASH_VALID_HOURS;
+                name = "现金卷";
+            }
+            case "COUPON" -> {
+                type = 1; // 结算：原价 × (value/100)
+                value = prizeValue != null && prizeValue > 0 ? prizeValue : 95;
+                validHours = COUPON_VALID_HOURS;
+                name = "折扣卷";
+            }
+            case "GIFT" -> {
+                type = 3; // 随餐礼品，金额抵扣为 0
+                value = 0;
+                validHours = GIFT_VALID_HOURS;
+                name = "礼品卷";
+            }
+            default -> {
+                return null;
+            }
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expireAt = now.plusHours(validHours);
+        String description = text;
+        if (lotteryRecordId != null) {
+            description = text + "|lotteryRecordId=" + lotteryRecordId;
+        }
+        UserCouponDO userCoupon = UserCouponDO.builder()
+                .userId(userId)
+                .templateId(LOTTERY_TEMPLATE_ID)
+                .merchantId(null)
+                .name(name)
+                .description(description)
+                .type(type)
+                .value(value)
+                .minAmount(0)
+                .maxAmount(null)
+                .status(STATUS_UNUSED)
+                .startDate(now.toLocalDate())
+                .expireDate(expireAt.toLocalDate())
+                .build();
+        userCouponMapper.insert(userCoupon);
+        log.info("[grantLotteryPrizeCard] userId={} type={} value={} couponId={} expire={}",
+                userId, prizeType, value, userCoupon.getId(), expireAt);
+        return userCoupon.getId();
+    }
+
+    @Override
     public PageResult<AppUserCouponRespVO> getMyCouponPage(Long userId, AppUserCouponPageReqVO pageReqVO) {
         PageResult<UserCouponDO> page = userCouponMapper.selectPageByUser(userId, pageReqVO);
         List<AppUserCouponRespVO> list = page.getList().stream().map(this::buildUserCouponRespVO).toList();
         return new PageResult<>(list, page.getTotal());
+    }
+
+    @Override
+    public PageResult<AppUserCouponRespVO> getMyValidCoupons(Long userId, AppUserCouponPageReqVO pageReqVO) {
+        LocalDate today = LocalDate.now();
+        List<AppUserCouponRespVO> all = userCouponMapper.selectListByUserId(userId).stream()
+                .filter(c -> STATUS_UNUSED.equals(c.getStatus()))
+                .filter(c -> c.getExpireDate() != null && !c.getExpireDate().isBefore(today))
+                .map(this::buildUserCouponRespVO)
+                .toList();
+        return pageList(all, pageReqVO);
+    }
+
+    @Override
+    public PageResult<AppUserCouponRespVO> getMyInvalidCoupons(Long userId, AppUserCouponPageReqVO pageReqVO) {
+        LocalDate today = LocalDate.now();
+        LocalDate retainFrom = today.minusDays(INVALID_RETENTION_DAYS);
+        LocalDateTime retainFromTime = retainFrom.atStartOfDay();
+        List<AppUserCouponRespVO> all = userCouponMapper.selectListByUserId(userId).stream()
+                .filter(c -> isInvalidWithinRetention(c, today, retainFrom, retainFromTime))
+                .map(this::buildUserCouponRespVO)
+                .toList();
+        return pageList(all, pageReqVO);
+    }
+
+    private boolean isInvalidWithinRetention(UserCouponDO c, LocalDate today,
+                                             LocalDate retainFrom, LocalDateTime retainFromTime) {
+        if (STATUS_USED.equals(c.getStatus())) {
+            LocalDateTime usedAt = c.getUsedTime() != null ? c.getUsedTime() : c.getUpdateTime();
+            if (usedAt == null) {
+                usedAt = c.getCreateTime();
+            }
+            return usedAt != null && !usedAt.isBefore(retainFromTime);
+        }
+        // 未使用但已过期：过期日起 30 天内仍展示
+        if (STATUS_UNUSED.equals(c.getStatus())
+                && c.getExpireDate() != null
+                && c.getExpireDate().isBefore(today)
+                && !c.getExpireDate().isBefore(retainFrom)) {
+            return true;
+        }
+        return false;
+    }
+
+    private PageResult<AppUserCouponRespVO> pageList(List<AppUserCouponRespVO> all,
+                                                     AppUserCouponPageReqVO pageReqVO) {
+        int pageNo = pageReqVO.getPageNo() != null && pageReqVO.getPageNo() > 0 ? pageReqVO.getPageNo() : 1;
+        int pageSize = pageReqVO.getPageSize() != null && pageReqVO.getPageSize() > 0 ? pageReqVO.getPageSize() : 10;
+        int from = Math.min((pageNo - 1) * pageSize, all.size());
+        int to = Math.min(from + pageSize, all.size());
+        return new PageResult<>(all.subList(from, to), (long) all.size());
     }
 
     @Override
@@ -196,12 +315,14 @@ public class TakeoutCouponServiceImpl implements TakeoutCouponService {
         update.setUsedOrderId(orderId);
         userCouponMapper.updateById(update);
 
-        CouponTemplateDO template = couponTemplateMapper.selectById(coupon.getTemplateId());
-        if (template != null) {
-            CouponTemplateDO updateTemplate = new CouponTemplateDO();
-            updateTemplate.setId(template.getId());
-            updateTemplate.setUsedCount((template.getUsedCount() != null ? template.getUsedCount() : 0) + 1);
-            couponTemplateMapper.updateById(updateTemplate);
+        if (coupon.getTemplateId() != null && coupon.getTemplateId() > 0) {
+            CouponTemplateDO template = couponTemplateMapper.selectById(coupon.getTemplateId());
+            if (template != null) {
+                CouponTemplateDO updateTemplate = new CouponTemplateDO();
+                updateTemplate.setId(template.getId());
+                updateTemplate.setUsedCount((template.getUsedCount() != null ? template.getUsedCount() : 0) + 1);
+                couponTemplateMapper.updateById(updateTemplate);
+            }
         }
     }
 
@@ -225,12 +346,14 @@ public class TakeoutCouponServiceImpl implements TakeoutCouponService {
         update.setUsedOrderId(null);
         userCouponMapper.updateById(update);
 
-        CouponTemplateDO template = couponTemplateMapper.selectById(coupon.getTemplateId());
-        if (template != null && template.getUsedCount() != null && template.getUsedCount() > 0) {
-            CouponTemplateDO updateTemplate = new CouponTemplateDO();
-            updateTemplate.setId(template.getId());
-            updateTemplate.setUsedCount(template.getUsedCount() - 1);
-            couponTemplateMapper.updateById(updateTemplate);
+        if (coupon.getTemplateId() != null && coupon.getTemplateId() > 0) {
+            CouponTemplateDO template = couponTemplateMapper.selectById(coupon.getTemplateId());
+            if (template != null && template.getUsedCount() != null && template.getUsedCount() > 0) {
+                CouponTemplateDO updateTemplate = new CouponTemplateDO();
+                updateTemplate.setId(template.getId());
+                updateTemplate.setUsedCount(template.getUsedCount() - 1);
+                couponTemplateMapper.updateById(updateTemplate);
+            }
         }
     }
 
@@ -253,23 +376,49 @@ public class TakeoutCouponServiceImpl implements TakeoutCouponService {
     private AppUserCouponRespVO buildUserCouponRespVO(UserCouponDO userCoupon) {
         AppUserCouponRespVO respVO = BeanUtils.toBean(userCoupon, AppUserCouponRespVO.class);
         LocalDate today = LocalDate.now();
+        boolean expired = userCoupon.getExpireDate() != null && userCoupon.getExpireDate().isBefore(today);
         if (STATUS_USED.equals(userCoupon.getStatus())) {
             respVO.setStatusName("已使用");
-        } else if (userCoupon.getExpireDate().isBefore(today)) {
+        } else if (expired) {
             respVO.setStatusName("已过期");
             respVO.setStatus(3);
         } else {
             respVO.setStatusName("未使用");
         }
-        if (userCoupon.getType() != null) {
-            respVO.setTypeName(switch (userCoupon.getType()) {
-                case 1 -> "折扣券";
-                case 2 -> "满减券";
-                case 3 -> "礼品券";
-                default -> "未知";
-            });
+        respVO.setIsItExpired(expired || STATUS_USED.equals(userCoupon.getStatus()) ? 1 : 0);
+        respVO.setWinAPrizeDate(userCoupon.getCreateTime());
+        // 展示文案：去掉内部 lotteryRecordId 后缀
+        String text = userCoupon.getDescription() != null ? userCoupon.getDescription() : userCoupon.getName();
+        int sep = text != null ? text.indexOf("|lotteryRecordId=") : -1;
+        if (sep >= 0) {
+            text = text.substring(0, sep);
         }
-        if (userCoupon.getExpireDate().isAfter(today)) {
+        respVO.setText(text);
+        if (userCoupon.getType() != null) {
+            switch (userCoupon.getType()) {
+                case 1 -> {
+                    respVO.setTypeName("折扣卷");
+                    respVO.setPrizeType("COUPON");
+                    respVO.setDeduct(userCoupon.getValue() != null ? userCoupon.getValue() / 100.0 : 0.95);
+                    respVO.setTips("无任何满减限制，下单任意金额可使用");
+                }
+                case 2 -> {
+                    respVO.setTypeName("现金卷");
+                    respVO.setPrizeType("CASH");
+                    double yuan = userCoupon.getValue() != null ? userCoupon.getValue() / 100.0 : 12.0;
+                    respVO.setDeduct(yuan);
+                    respVO.setTips(String.format("付款时可抵扣%.0f元现金", yuan));
+                }
+                case 3 -> {
+                    respVO.setTypeName("礼品卷");
+                    respVO.setPrizeType("GIFT");
+                    respVO.setDeduct(null);
+                    respVO.setTips("随机送出饮品、水果、鸡腿、鸭腿等等其中一样");
+                }
+                default -> respVO.setTypeName("未知");
+            }
+        }
+        if (userCoupon.getExpireDate() != null && !userCoupon.getExpireDate().isBefore(today)) {
             respVO.setDaysLeft((int) today.until(userCoupon.getExpireDate()).getDays());
         } else {
             respVO.setDaysLeft(0);

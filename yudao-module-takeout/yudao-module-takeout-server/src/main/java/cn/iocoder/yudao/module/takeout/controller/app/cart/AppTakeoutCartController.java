@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
 import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
+import cn.iocoder.yudao.module.takeout.service.deliveryslot.DeliverySlotService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,6 +48,8 @@ public class AppTakeoutCartController {
     private MerchantService merchantService;
     @Resource
     private LunchBoxService lunchBoxService;
+    @Resource
+    private DeliverySlotService deliverySlotService;
 
     @PostMapping("/add")
     @Operation(summary = "添加商品到购物车")
@@ -141,6 +144,9 @@ public class AppTakeoutCartController {
         if (selectedItems.isEmpty()) {
             return success(null);
         }
+        if (settlementReqVO.getTimeSlot() != null && settlementReqVO.getExpectedDate() != null) {
+            deliverySlotService.validateSelected(settlementReqVO.getTimeSlot(), settlementReqVO.getExpectedDate());
+        }
         AppCartSettlementRespVO respVO = new AppCartSettlementRespVO();
         Map<Long, List<CartDO>> merchantGroups = selectedItems.stream()
                 .collect(Collectors.groupingBy(CartDO::getMerchantId));
@@ -179,6 +185,13 @@ public class AppTakeoutCartController {
                 }
             }
             group.setSubtotal(dishSubtotal + boxPrice);
+            group.setTotalPrice(group.getSubtotal());
+            group.setDeliveryPrice(0);
+            group.setCouponPrice(0);
+            group.setPayPrice(group.getSubtotal());
+            group.setTimeSlot(settlementReqVO.getTimeSlot());
+            group.setExpectedDate(settlementReqVO.getExpectedDate());
+            group.setRemark(settlementReqVO.getRemark());
             merchantGroupList.add(group);
         }
         respVO.setMerchantGroups(merchantGroupList);
@@ -208,7 +221,9 @@ public class AppTakeoutCartController {
             if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
                 vo.setCoverImage(dish.getCoverImages().get(0));
             }
-            vo.setPrice(resolvePrice(dish, cart.getSpecification()));
+            Integer linePrice = resolvePrice(dish, cart.getSpecification());
+            vo.setFramePrice(linePrice);
+            vo.setPrice(linePrice);
         }
         return vo;
     }
@@ -218,16 +233,26 @@ public class AppTakeoutCartController {
             return 0;
         }
         if (dish.getProductType() != null && dish.getProductType() == 2) {
-            return dish.getUnitPrice() != null ? dish.getUnitPrice() : dish.getBeveragePrice();
+            return firstPrice(dish.getFramePrice(), dish.getUnitPrice(), dish.getBeveragePrice());
         }
-        if ("frame".equals(specification) && dish.getFramePrice() != null) {
-            return dish.getFramePrice();
+        if ("small".equals(specification)) {
+            return firstPrice(dish.getSmallPortionPrice(), dish.getFramePrice());
         }
-        if ("small".equals(specification) && dish.getSmallPortionPrice() != null) {
-            return dish.getSmallPortionPrice();
+        if ("standard".equals(specification)) {
+            return firstPrice(dish.getStandardPrice(), dish.getFramePrice());
         }
-        if (dish.getStandardPrice() != null) {
-            return dish.getStandardPrice();
+        return firstPrice(dish.getFramePrice(), dish.getStandardPrice(), dish.getSmallPortionPrice());
+    }
+
+    /** 取第一个大于 0 的价格；都没有则返回 0 */
+    private Integer firstPrice(Integer... prices) {
+        if (prices == null) {
+            return 0;
+        }
+        for (Integer price : prices) {
+            if (price != null && price > 0) {
+                return price;
+            }
         }
         return 0;
     }

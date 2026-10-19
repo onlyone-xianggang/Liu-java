@@ -20,8 +20,14 @@ public class AppWinnerRespVO {
     @Schema(description = "奖品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "10元优惠券")
     private String prizeName;
 
-    @Schema(description = "奖品类型", example = "1")
+    @Schema(description = "奖品类型（兼容：1=中奖）", example = "1")
     private Integer prizeType;
+
+    @Schema(description = "奖品类型编码 CASH/COUPON/GIFT/POINTS", example = "COUPON")
+    private String prizeTypeCode;
+
+    @Schema(description = "转盘奖项ID", example = "2")
+    private Long prizeId;
 
     @Schema(description = "中奖时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

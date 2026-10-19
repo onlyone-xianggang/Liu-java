@@ -17,7 +17,12 @@ import lombok.NoArgsConstructor;
 public class PrizeConfigDTO {
 
     /**
-     * 奖品类型（COUPON优惠券/POINTS积分/CASH现金券/NONE谢谢参与）
+     * 前端转盘奖项 ID（顺序固定：1/2/3/8/0/4/7/6/5）
+     */
+    private Integer prizeId;
+
+    /**
+     * 奖品类型（COUPON优惠券/POINTS积分/CASH现金券/GIFT礼品/AGAIN再来一次/START开始位/NONE谢谢参与）
      */
     private String prizeType;
 

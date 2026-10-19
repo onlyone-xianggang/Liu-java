@@ -11,6 +11,33 @@ import java.util.List;
 @Data
 public class AppOrderSettlementRespVO {
 
+    @Schema(description = "商家ID", example = "1024")
+    private Long merchantId;
+
+    @Schema(description = "商家名称", example = "川味餐厅")
+    private String merchantName;
+
+    @Schema(description = "餐段 1午餐/2晚餐", example = "1")
+    private Integer timeSlot;
+
+    @Schema(description = "送餐日期", example = "2026-10-06")
+    private LocalDate expectedDate;
+
+    @Schema(description = "优惠券/积分/现金券抵扣（分）", example = "0")
+    private Integer couponPrice;
+
+    @Schema(description = "商品总价（分）", example = "5600")
+    private Integer totalPrice;
+
+    @Schema(description = "配送费（分），快餐默认 0", example = "0")
+    private Integer deliveryPrice;
+
+    @Schema(description = "应付金额（分）", example = "5600")
+    private Integer payPrice;
+
+    @Schema(description = "备注")
+    private String remark;
+
     @Schema(description = "商家信息")
     private MerchantInfo merchant;
 
@@ -36,6 +63,7 @@ public class AppOrderSettlementRespVO {
      * 设置商品原价（总）
      */
     public void setTotalPrice(Integer totalPrice) {
+        this.totalPrice = totalPrice;
         if (this.price == null) {
             this.price = new PriceInfo();
         }
@@ -56,6 +84,7 @@ public class AppOrderSettlementRespVO {
      * 设置配送费
      */
     public void setDeliveryPrice(Integer deliveryPrice) {
+        this.deliveryPrice = deliveryPrice;
         if (this.price == null) {
             this.price = new PriceInfo();
         }
@@ -66,6 +95,7 @@ public class AppOrderSettlementRespVO {
      * 设置应付金额（总）
      */
     public void setPayPrice(Integer payPrice) {
+        this.payPrice = payPrice;
         if (this.price == null) {
             this.price = new PriceInfo();
         }

@@ -17,11 +17,11 @@ public class AppShopkeeperMerchantCuisineUpdateReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
-    @Schema(description = "基础菜系ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "基础菜系不能为空")
+    @Schema(description = "菜系ID（店主自定义，本店内不可与已有记录重复）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "菜系ID不能为空")
     private Long cuisineId;
 
-    @Schema(description = "商家自定义菜系名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "经典川菜")
+    @Schema(description = "菜系名称（店主自定义，本店内不可与已有记录重复）", requiredMode = Schema.RequiredMode.REQUIRED, example = "经典川菜")
     @NotEmpty(message = "菜系名称不能为空")
     private String name;
 

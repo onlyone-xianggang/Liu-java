@@ -86,6 +86,18 @@ public class DishRespVO {
     @ExcelProperty("热量值")
     private Integer heatPer100g;
 
+    @Schema(description = "荤素（0素菜/1荤菜）", example = "1")
+    @ExcelProperty("荤素")
+    private Integer isH;
+
+    @Schema(description = "是否推荐（0否/1是）", example = "0")
+    @ExcelProperty("是否推荐")
+    private Integer isRecommend;
+
+    @Schema(description = "是否精选（0否/1是）", example = "0")
+    @ExcelProperty("是否精选")
+    private Integer isSelected;
+
     @Schema(description = "温馨提示", example = "微辣，适合大众口味")
     @ExcelProperty("温馨提示")
     private String tips;

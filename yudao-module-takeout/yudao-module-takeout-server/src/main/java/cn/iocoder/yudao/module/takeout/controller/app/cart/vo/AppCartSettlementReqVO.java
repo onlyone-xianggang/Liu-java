@@ -17,6 +17,12 @@ public class AppCartSettlementReqVO {
     @Schema(description = "优惠券ID", example = "1024")
     private Long couponId;
 
+    @Schema(description = "餐段 1午餐/2晚餐", example = "1")
+    private Integer timeSlot;
+
+    @Schema(description = "送餐日期", example = "2026-10-06")
+    private java.time.LocalDate expectedDate;
+
     @Schema(description = "备注", example = "统一要求微辣")
     private String remark;
 

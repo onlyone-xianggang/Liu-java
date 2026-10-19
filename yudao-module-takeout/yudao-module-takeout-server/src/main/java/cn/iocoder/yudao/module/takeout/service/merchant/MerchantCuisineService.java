@@ -46,6 +46,22 @@ public interface MerchantCuisineService {
     MerchantCuisineDO getMerchantCuisine(Long id);
 
     /**
+     * 解析商家菜系：优先按主键 id；找不到再按本店自定义 cuisineId 查找。
+     * <p>
+     * 兼容前端把创建菜系时填写的 cuisineId 当作 merchantCuisineId 传入。
+     *
+     * @param merchantId 商家ID
+     * @param cuisineRef 商家菜系主键 id，或本店自定义 cuisineId
+     * @return 商家菜系；不存在返回 null
+     */
+    MerchantCuisineDO resolveMerchantCuisine(Long merchantId, Long cuisineRef);
+
+    /**
+     * 按本店菜系名称查找（名称在店内唯一）。
+     */
+    MerchantCuisineDO getMerchantCuisineByName(Long merchantId, String name);
+
+    /**
      * 获得商家菜系关联分页
      *
      * @param pageReqVO 分页查询

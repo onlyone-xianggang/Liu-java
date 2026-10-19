@@ -17,14 +17,14 @@ import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.controller.app.order.vo.AppOrderSettlementRespVO;
 import cn.iocoder.yudao.module.takeout.service.points.TakeoutPointsService;
 import cn.iocoder.yudao.module.takeout.service.points.PointsDeductCalcResult;
-import cn.iocoder.yudao.module.member.api.config.MemberConfigApi;
-import cn.iocoder.yudao.module.member.api.config.dto.MemberConfigRespDTO;
 import cn.iocoder.yudao.module.member.api.user.MemberUserApi;
 import cn.iocoder.yudao.module.member.api.user.dto.MemberUserRespDTO;
 import cn.iocoder.yudao.module.takeout.service.coupon.TakeoutCouponService;
 import cn.iocoder.yudao.module.takeout.service.schedule.MerchantScheduleValidateService;
 import cn.iocoder.yudao.module.takeout.service.deliverypoint.DeliveryPointService;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.deliverypoint.DeliveryPointDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantDO;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.enums.TakeoutOrderStatusEnum;
 import cn.iocoder.yudao.module.takeout.service.message.TakeoutOrderMessageService;
 import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
@@ -113,9 +113,6 @@ public class OrderServiceImpl implements OrderService {
     private TakeoutPointsService takeoutPointsService;
 
     @Resource
-    private MemberConfigApi memberConfigApi;
-
-    @Resource
     private MemberUserApi memberUserApi;
 
     @Resource
@@ -123,6 +120,9 @@ public class OrderServiceImpl implements OrderService {
 
     @Resource
     private DeliveryPointService deliveryPointService;
+
+    @Resource
+    private MerchantService merchantService;
 
     @Resource
     private DishInventoryService dishInventoryService;
@@ -745,7 +745,39 @@ public class OrderServiceImpl implements OrderService {
         price.setLunchBoxName(priceCalc.lunchBoxName);
         price.setDiscountPrice(priceCalc.discountAmount);
         price.setPayPrice(priceCalc.totalAmount);
+        price.setDeliveryPrice(0);
         resp.setPointInfo(buildPointInfo(userId, priceCalc.originalAmount - priceCalc.couponDiscount));
+        resp.setMerchantId(settlementReqVO.getMerchantId());
+        MerchantDO merchant = merchantService.getMerchant(settlementReqVO.getMerchantId());
+        if (merchant != null) {
+            resp.setMerchantName(merchant.getName());
+        }
+        resp.setTimeSlot(settlementReqVO.getMealType());
+        resp.setExpectedDate(settlementReqVO.getExpectedDate());
+        resp.setCouponPrice(priceCalc.couponDiscount + priceCalc.pointDiscount);
+        resp.setDeliveryPrice(0);
+        resp.setRemark(settlementReqVO.getNotes());
+        // 商品列表挂在订单第一层；餐段/日期也在第一层，不放入每个菜品
+        List<AppOrderSettlementRespVO.ItemInfo> itemInfos = new ArrayList<>();
+        for (AppOrderSettlementReqVO.Item item : settlementReqVO.getItems()) {
+            DishDO dish = dishService.getDish(item.getDishId());
+            AppOrderSettlementRespVO.ItemInfo info = new AppOrderSettlementRespVO.ItemInfo();
+            info.setDishId(item.getDishId());
+            info.setDishName(dish != null ? dish.getName() : "");
+            if (dish != null && dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
+                info.setCoverImage(dish.getCoverImages().get(0));
+            }
+            info.setPrice(item.getPrice());
+            info.setCount(item.getCount());
+            info.setSubtotal(item.getPrice() != null && item.getCount() != null
+                    ? item.getPrice() * item.getCount() : 0);
+            info.setSpecType(item.getSpecType());
+            info.setSpecName(item.getSpecType());
+            info.setInStock(true);
+            info.setRemark(item.getRemark());
+            itemInfos.add(info);
+        }
+        resp.setItems(itemInfos);
         return resp;
     }
 
@@ -810,9 +842,6 @@ public class OrderServiceImpl implements OrderService {
             if (req.getMerchantId() != null && !req.getMerchantId().equals(dish.getMerchantId())) {
                 throw exception(DISH_NOT_EXISTS);
             }
-            if (dish.getLunchBoxId() == null || !lunchBox.getId().equals(dish.getLunchBoxId())) {
-                throw exception(DISH_LUNCH_BOX_MISMATCH);
-            }
             int unitPrice = resolveDishUnitPrice(dish, item.getSpecType());
             // 回写服务端单价，后续落库不再信任前端传价
             item.setPrice(unitPrice);
@@ -861,21 +890,15 @@ public class OrderServiceImpl implements OrderService {
         MemberUserRespDTO user = memberUserApi.getUser(userId).getCheckedData();
         int balance = user != null && user.getPoint() != null ? user.getPoint() : 0;
         pointInfo.setBalance(balance);
-        MemberConfigRespDTO config = memberConfigApi.getConfig().getCheckedData();
-        boolean enabled = config != null && Boolean.TRUE.equals(config.getPointTradeDeductEnable());
-        pointInfo.setEnabled(enabled);
-        int unitPrice = config != null && config.getPointTradeDeductUnitPrice() != null
-                ? config.getPointTradeDeductUnitPrice() : 1;
+        // 外卖固定：积分可抵扣，100 积分 = 1 元（每积分抵 1 分）
+        int unitPrice = cn.iocoder.yudao.module.takeout.service.points.TakeoutPointsServiceImpl.TAKEOUT_POINT_UNIT_PRICE_FEN;
+        pointInfo.setEnabled(true);
         pointInfo.setUnitPrice(unitPrice);
-        if (!enabled || balance <= 0 || orderAmountAfterCoupon <= 0) {
+        if (balance <= 0 || orderAmountAfterCoupon <= 0) {
             pointInfo.setMaxUsePoints(0);
             return pointInfo;
         }
-        int maxDeduct = config.getPointTradeDeductMaxPrice() != null
-                ? config.getPointTradeDeductMaxPrice() : orderAmountAfterCoupon;
-        maxDeduct = Math.min(maxDeduct, orderAmountAfterCoupon);
-        int maxByBalance = balance * unitPrice;
-        maxDeduct = Math.min(maxDeduct, maxByBalance);
+        int maxDeduct = Math.min(orderAmountAfterCoupon, balance * unitPrice);
         pointInfo.setMaxUsePoints(maxDeduct / unitPrice);
         return pointInfo;
     }

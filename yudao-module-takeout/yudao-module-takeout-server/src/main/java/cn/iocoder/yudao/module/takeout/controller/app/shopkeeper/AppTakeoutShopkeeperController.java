@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.takeout.controller.app.shopkeeper;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -57,11 +58,16 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
+import static cn.iocoder.yudao.module.takeout.enums.ErrorCodeConstants.MERCHANT_NOT_OWNER;
 
 /**
  * 用户 App - 店主管理
@@ -240,21 +246,29 @@ public class AppTakeoutShopkeeperController {
     }
 
     @GetMapping("/dish/list")
-    @Operation(summary = "获取我的菜品列表")
+    @Operation(summary = "获取菜品列表（未登录只返回已上架）")
+    @PermitAll
     @Parameter(name = "merchantId", description = "商家ID", required = true)
     @Parameter(name = "lunchBoxId", description = "餐盒ID（可选，按盒筛选）")
     public CommonResult<List<AppShopkeeperDishRespVO>> getMyDishList(
             @RequestParam("merchantId") Long merchantId,
             @RequestParam(value = "lunchBoxId", required = false) Long lunchBoxId) {
         Long userId = getLoginUserId();
-        
-        // 验证店铺归属
-        validateShopOwnership(merchantId, userId);
+        boolean owner = userId != null && tryValidateShopOwnership(merchantId, userId);
 
-        List<DishDO> dishList = lunchBoxId != null
-                ? dishService.getManageDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId)
-                : dishService.getManageDishListByMerchantIdAndLunchBoxId(merchantId, null);
-        return success(BeanUtils.toBean(dishList, AppShopkeeperDishRespVO.class));
+        List<DishDO> dishList;
+        if (owner) {
+            dishList = dishService.getManageDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId);
+        } else {
+            // 非店主误调兼容：仅返回已上架菜品（与顾客端一致）
+            dishList = (lunchBoxId != null
+                    ? dishService.getDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId)
+                    : dishService.getDishListByMerchantId(merchantId))
+                    .stream()
+                    .filter(dish -> dish.getStatus() != null && dish.getStatus() == 1)
+                    .toList();
+        }
+        return success(buildShopkeeperDishRespVOList(merchantId, dishList));
     }
 
     // ==================== 菜系管理 ====================
@@ -265,9 +279,11 @@ public class AppTakeoutShopkeeperController {
     public CommonResult<List<AppShopkeeperMerchantCuisineRespVO>> getMerchantCuisineList(
             @RequestParam("merchantId") Long merchantId) {
         Long userId = getLoginUserId();
-        validateShopOwnership(merchantId, userId);
+        boolean owner = tryValidateShopOwnership(merchantId, userId);
 
-        List<MerchantCuisineDO> list = merchantCuisineService.getMerchantCuisineManageListByMerchantId(merchantId);
+        List<MerchantCuisineDO> list = owner
+                ? merchantCuisineService.getMerchantCuisineManageListByMerchantId(merchantId)
+                : merchantCuisineService.getMerchantCuisineListByMerchantId(merchantId);
         return success(list.stream().map(this::buildShopkeeperMerchantCuisineRespVO).toList());
     }
 
@@ -498,8 +514,7 @@ public class AppTakeoutShopkeeperController {
     @Operation(summary = "获取最新每日食材快照")
     @Parameter(name = "merchantId", description = "商家ID", required = true)
     public CommonResult<AppAlbumRespVO> getIngredientAlbumLatest(@RequestParam("merchantId") Long merchantId) {
-        Long userId = getLoginUserId();
-        validateShopOwnership(merchantId, userId);
+        // 相册为顾客可见内容；允许已登录非店主只读，避免首页误调 shopkeeper 路径时报权限错误
         return success(AlbumConvert.fromIngredient(ingredientAlbumService.getLatest(merchantId)));
     }
 
@@ -517,8 +532,6 @@ public class AppTakeoutShopkeeperController {
     @Operation(summary = "获取最新店铺环境快照")
     @Parameter(name = "merchantId", description = "商家ID", required = true)
     public CommonResult<AppAlbumRespVO> getShopEnvAlbumLatest(@RequestParam("merchantId") Long merchantId) {
-        Long userId = getLoginUserId();
-        validateShopOwnership(merchantId, userId);
         return success(AlbumConvert.fromShopEnv(shopEnvAlbumService.getLatest(merchantId)));
     }
 
@@ -1005,6 +1018,39 @@ public class AppTakeoutShopkeeperController {
         merchantService.validateMerchantOwner(merchantId, userId);
     }
 
+    /**
+     * 店主校验：成功返回 true；非店主返回 false；其它异常继续抛出。
+     */
+    private boolean tryValidateShopOwnership(Long merchantId, Long userId) {
+        try {
+            validateShopOwnership(merchantId, userId);
+            return true;
+        } catch (ServiceException ex) {
+            if (Objects.equals(ex.getCode(), MERCHANT_NOT_OWNER.getCode())) {
+                return false;
+            }
+            throw ex;
+        }
+    }
+
+    private List<AppShopkeeperDishRespVO> buildShopkeeperDishRespVOList(Long merchantId, List<DishDO> dishList) {
+        if (dishList == null || dishList.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> cuisineNameMap = new HashMap<>();
+        for (MerchantCuisineDO cuisine :
+                merchantCuisineService.getMerchantCuisineManageListByMerchantId(merchantId)) {
+            cuisineNameMap.put(cuisine.getId(), cuisine.getName());
+        }
+        return dishList.stream().map(dish -> {
+            AppShopkeeperDishRespVO vo = BeanUtils.toBean(dish, AppShopkeeperDishRespVO.class);
+            if (dish.getMerchantCuisineId() != null) {
+                vo.setCuisineName(cuisineNameMap.get(dish.getMerchantCuisineId()));
+            }
+            return vo;
+        }).toList();
+    }
+
     private AppShopkeeperOrderPickupRespVO convertShopkeeperPickupOrder(OrderDO order) {
         if (order == null) {
             return null;
@@ -1025,9 +1071,11 @@ public class AppTakeoutShopkeeperController {
 
     private AppShopkeeperMerchantCuisineRespVO buildShopkeeperMerchantCuisineRespVO(MerchantCuisineDO merchantCuisine) {
         AppShopkeeperMerchantCuisineRespVO respVO = BeanUtils.toBean(merchantCuisine, AppShopkeeperMerchantCuisineRespVO.class);
+        // 展示名优先用店主上传的 name，避免与平台预设菜系名混淆
+        respVO.setCuisineName(merchantCuisine.getName());
         CuisineCategoryDO cuisineCategory = cuisineCategoryService.getCuisineCategory(merchantCuisine.getCuisineId());
         if (cuisineCategory != null) {
-            respVO.setCuisineName(cuisineCategory.getName());
+            respVO.setBaseCuisineName(cuisineCategory.getName());
         }
         return respVO;
     }

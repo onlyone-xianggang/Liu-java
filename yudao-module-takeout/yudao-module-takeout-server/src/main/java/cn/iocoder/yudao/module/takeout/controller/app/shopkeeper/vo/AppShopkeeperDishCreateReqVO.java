@@ -22,10 +22,6 @@ public class AppShopkeeperDishCreateReqVO {
     @NotNull(message = "商家ID不能为空")
     private Long merchantId;
 
-    @Schema(description = "所属餐盒ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
-    @NotNull(message = "所属餐盒不能为空")
-    private Long lunchBoxId;
-
     @Schema(description = "菜品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "宫保鸡丁")
     @NotBlank(message = "菜品名称不能为空")
     @Length(max = 100, message = "菜品名称长度不能超过100个字符")
@@ -33,6 +29,12 @@ public class AppShopkeeperDishCreateReqVO {
 
     @Schema(description = "商家菜系ID", example = "1")
     private Long merchantCuisineId;
+
+    @Schema(description = "店主自定义菜系编号。merchantCuisineId 为空或 0 时按此解析", example = "10")
+    private Long cuisineId;
+
+    @Schema(description = "菜系名称。编号解析不到时按本店名称匹配", example = "清凉饮品")
+    private String cuisineName;
 
     @Schema(description = "饮品分类ID", example = "1")
     private Long beverageCategoryId;
@@ -81,6 +83,15 @@ public class AppShopkeeperDishCreateReqVO {
 
     @Schema(description = "每百克热量值", example = "285")
     private Integer heatPer100g;
+
+    @Schema(description = "荤素（0素菜/1荤菜）", example = "1")
+    private Integer isH;
+
+    @Schema(description = "是否推荐（0否/1是）", example = "0")
+    private Integer isRecommend;
+
+    @Schema(description = "是否精选（0否/1是）", example = "0")
+    private Integer isSelected;
 
     @Schema(description = "温馨提示", example = "微辣，适合大众口味；含有花生，过敏者慎用")
     @Length(max = 200, message = "温馨提示长度不能超过200个字符")

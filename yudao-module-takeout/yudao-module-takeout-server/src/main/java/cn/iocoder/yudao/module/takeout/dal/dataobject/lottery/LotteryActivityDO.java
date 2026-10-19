@@ -16,7 +16,7 @@ import java.util.List;
  *
  * @author 芋道源码
  */
-@TableName("takeout_lottery_activity")
+@TableName(value = "takeout_lottery_activity", autoResultMap = true)
 @KeySequence("takeout_lottery_activity_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
 @EqualsAndHashCode(callSuper = true)

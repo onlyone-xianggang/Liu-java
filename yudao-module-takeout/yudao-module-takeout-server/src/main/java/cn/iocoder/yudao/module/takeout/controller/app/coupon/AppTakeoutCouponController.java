@@ -54,6 +54,18 @@ public class AppTakeoutCouponController {
         return success(takeoutCouponService.getMyCouponPage(getLoginUserId(), pageReqVO));
     }
 
+    @GetMapping("/my/valid")
+    @Operation(summary = "现有优惠券（未使用且未过期）")
+    public CommonResult<PageResult<AppUserCouponRespVO>> getMyValidCoupons(@Valid AppUserCouponPageReqVO pageReqVO) {
+        return success(takeoutCouponService.getMyValidCoupons(getLoginUserId(), pageReqVO));
+    }
+
+    @GetMapping("/my/invalid")
+    @Operation(summary = "已使用/已过期优惠券（过期或使用后保留30天）")
+    public CommonResult<PageResult<AppUserCouponRespVO>> getMyInvalidCoupons(@Valid AppUserCouponPageReqVO pageReqVO) {
+        return success(takeoutCouponService.getMyInvalidCoupons(getLoginUserId(), pageReqVO));
+    }
+
     @GetMapping("/my/available")
     @Operation(summary = "获得可用优惠券列表")
     @Parameter(name = "merchantId", description = "商家ID", example = "1024")

@@ -9,9 +9,11 @@ import cn.iocoder.yudao.module.takeout.controller.app.dish.vo.AppDishRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.dish.vo.AppDishLikeReqVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.dish.DishLikeDO;
+import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import cn.iocoder.yudao.module.takeout.service.dish.DishService;
 import cn.iocoder.yudao.module.takeout.service.dish.DishLikeService;
 import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
+import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +28,9 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
@@ -46,6 +51,9 @@ public class AppTakeoutDishController {
     @Resource
     private DishInventoryService dishInventoryService;
 
+    @Resource
+    private MerchantCuisineService merchantCuisineService;
+
     @GetMapping("/page")
     @Operation(summary = "获得菜品分页列表")
     @PermitAll
@@ -54,12 +62,11 @@ public class AppTakeoutDishController {
                 BeanUtils.toBean(pageReqVO, cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishPageReqVO.class));
         
         // 转换为 App 端 VO，只返回已上架的菜品
-        List<AppDishRespVO> list = pageResult.getList().stream()
+        List<DishDO> onShelf = pageResult.getList().stream()
                 .filter(dish -> dish.getStatus() == 1) // 只返回已上架的菜品
-                .map(this::buildDishRespVO)
                 .toList();
         
-        return success(new PageResult<>(list, pageResult.getTotal()));
+        return success(new PageResult<>(buildDishRespVOList(onShelf), pageResult.getTotal()));
     }
 
     @GetMapping("/list-by-merchant")
@@ -75,12 +82,11 @@ public class AppTakeoutDishController {
                 : dishService.getDishListByMerchantId(merchantId);
         
         // 过滤已上架的菜品
-        List<AppDishRespVO> list = dishList.stream()
+        List<DishDO> onShelf = dishList.stream()
                 .filter(dish -> dish.getStatus() == 1)
-                .map(this::buildDishRespVO)
                 .toList();
         
-        return success(list);
+        return success(buildDishRespVOList(onShelf));
     }
 
     @GetMapping("/list")
@@ -91,11 +97,10 @@ public class AppTakeoutDishController {
     public CommonResult<List<AppDishRespVO>> getDishListByLunchBox(
             @RequestParam("merchantId") Long merchantId,
             @RequestParam("lunchBoxId") Long lunchBoxId) {
-        List<AppDishRespVO> list = dishService.getDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId).stream()
+        List<DishDO> onShelf = dishService.getDishListByMerchantIdAndLunchBoxId(merchantId, lunchBoxId).stream()
                 .filter(dish -> dish.getStatus() != null && dish.getStatus() == 1)
-                .map(this::buildDishRespVO)
                 .toList();
-        return success(list);
+        return success(buildDishRespVOList(onShelf));
     }
 
     @GetMapping("/list-all")
@@ -114,33 +119,34 @@ public class AppTakeoutDishController {
                 .orElse("0");
         Map<String, Object> result = new HashMap<>();
         result.put("menuVersion", menuVersion);
-        result.put("list", dishList.stream().map(this::buildDishRespVO).toList());
+        result.put("list", buildDishRespVOList(dishList));
         return success(result);
     }
 
     @GetMapping("/list-by-cuisine")
     @Operation(summary = "获得指定菜系的菜品列表")
     @Parameter(name = "merchantId", description = "商家ID", required = true, example = "1024")
-    @Parameter(name = "merchantCuisineId", description = "商家菜系ID", required = true, example = "1")
+    @Parameter(name = "merchantCuisineId", description = "商家菜系主键ID，或本店自定义 cuisineId", required = true, example = "1")
     @PermitAll
     public CommonResult<List<AppDishRespVO>> getDishListByCuisine(
             @RequestParam("merchantId") Long merchantId,
             @RequestParam("merchantCuisineId") Long merchantCuisineId) {
-        
-        // 构建查询条件
+
+        MerchantCuisineDO cuisine = merchantCuisineService.resolveMerchantCuisine(merchantId, merchantCuisineId);
+        if (cuisine == null) {
+            return success(List.of());
+        }
+
+        // 构建查询条件（落库关联主键）
         cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishPageReqVO reqVO = 
                 new cn.iocoder.yudao.module.takeout.controller.admin.dish.vo.DishPageReqVO();
         reqVO.setMerchantId(merchantId);
-        reqVO.setMerchantCuisineId(merchantCuisineId);
+        reqVO.setMerchantCuisineId(cuisine.getId());
         reqVO.setStatus(1); // 只查询已上架的菜品
         
         PageResult<DishDO> pageResult = dishService.getDishPage(reqVO);
         
-        List<AppDishRespVO> list = pageResult.getList().stream()
-                .map(this::buildDishRespVO)
-                .toList();
-        
-        return success(list);
+        return success(buildDishRespVOList(pageResult.getList()));
     }
 
     @GetMapping("/recommended")
@@ -154,11 +160,7 @@ public class AppTakeoutDishController {
         
         List<DishDO> dishList = dishService.getRecommendedDishList(merchantId, limit);
         
-        List<AppDishRespVO> list = dishList.stream()
-                .map(this::buildDishRespVO)
-                .toList();
-        
-        return success(list);
+        return success(buildDishRespVOList(dishList));
     }
 
     @GetMapping("/get")
@@ -172,12 +174,22 @@ public class AppTakeoutDishController {
         }
 
         AppDishDetailRespVO respVO = BeanUtils.toBean(dish, AppDishDetailRespVO.class);
+        if (respVO.getFramePrice() == null) {
+            respVO.setFramePrice(dish.getBeveragePrice() != null ? dish.getBeveragePrice() : dish.getUnitPrice());
+        }
         
         // 设置封面图片（取第一张图片）
         if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
             respVO.setCoverImage(dish.getCoverImages().get(0));
         } else {
             respVO.setCoverImage("");
+        }
+
+        if (dish.getMerchantCuisineId() != null) {
+            MerchantCuisineDO cuisine = merchantCuisineService.getMerchantCuisine(dish.getMerchantCuisineId());
+            if (cuisine != null) {
+                respVO.setCuisineName(cuisine.getName());
+            }
         }
         
         // 获取今日库存信息
@@ -212,17 +224,47 @@ public class AppTakeoutDishController {
         return success(available);
     }
 
+    private List<AppDishRespVO> buildDishRespVOList(List<DishDO> dishes) {
+        if (dishes == null || dishes.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> cuisineNameMap = resolveCuisineNameMap(dishes);
+        return dishes.stream().map(dish -> buildDishRespVO(dish, cuisineNameMap)).toList();
+    }
+
+    private Map<Long, String> resolveCuisineNameMap(List<DishDO> dishes) {
+        Set<Long> merchantIds = dishes.stream()
+                .map(DishDO::getMerchantId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> map = new HashMap<>();
+        for (Long merchantId : merchantIds) {
+            for (MerchantCuisineDO cuisine :
+                    merchantCuisineService.getMerchantCuisineManageListByMerchantId(merchantId)) {
+                map.put(cuisine.getId(), cuisine.getName());
+            }
+        }
+        return map;
+    }
+
     /**
      * 构建菜品响应 VO
      */
-    private AppDishRespVO buildDishRespVO(DishDO dish) {
+    private AppDishRespVO buildDishRespVO(DishDO dish, Map<Long, String> cuisineNameMap) {
         AppDishRespVO respVO = BeanUtils.toBean(dish, AppDishRespVO.class);
+        if (respVO.getFramePrice() == null) {
+            respVO.setFramePrice(dish.getBeveragePrice() != null ? dish.getBeveragePrice() : dish.getUnitPrice());
+        }
         
         // 设置封面图片（取第一张图片）
         if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
             respVO.setCoverImage(dish.getCoverImages());
         } else {
             respVO.setCoverImage(null);
+        }
+
+        if (dish.getMerchantCuisineId() != null && cuisineNameMap != null) {
+            respVO.setCuisineName(cuisineNameMap.get(dish.getMerchantCuisineId()));
         }
         
         // 检查今日库存

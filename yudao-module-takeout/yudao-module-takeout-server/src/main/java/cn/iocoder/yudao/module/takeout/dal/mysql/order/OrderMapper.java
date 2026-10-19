@@ -83,6 +83,18 @@ public interface OrderMapper extends BaseMapperX<OrderDO> {
         return selectCount(OrderDO::getMerchantId, merchantId);
     }
 
+    /**
+     * 统计某自然日已支付/履约订单数（不含待支付、已取消），用于抽奖现金券配额。
+     */
+    default Long selectCountPaidOnDate(LocalDate date) {
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = date.plusDays(1).atStartOfDay();
+        return selectCount(new LambdaQueryWrapperX<OrderDO>()
+                .ge(OrderDO::getCreateTime, start)
+                .lt(OrderDO::getCreateTime, end)
+                .notIn(OrderDO::getStatus, List.of(0, 5)));
+    }
+
     default Long selectCountByUserIdAndStatus(Long userId, Integer status) {
         return selectCount(new LambdaQueryWrapperX<OrderDO>()
                 .eq(OrderDO::getUserId, userId)

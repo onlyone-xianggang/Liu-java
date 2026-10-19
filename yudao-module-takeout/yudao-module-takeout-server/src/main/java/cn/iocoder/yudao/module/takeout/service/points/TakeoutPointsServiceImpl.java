@@ -2,8 +2,6 @@ package cn.iocoder.yudao.module.takeout.service.points;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.member.api.config.MemberConfigApi;
-import cn.iocoder.yudao.module.member.api.config.dto.MemberConfigRespDTO;
 import cn.iocoder.yudao.module.member.api.point.MemberPointApi;
 import cn.iocoder.yudao.module.member.api.user.MemberUserApi;
 import cn.iocoder.yudao.module.member.api.user.dto.MemberUserRespDTO;
@@ -34,6 +32,12 @@ public class TakeoutPointsServiceImpl implements TakeoutPointsService {
     private static final String SOURCE_ORDER_COMPLETE = "订单完成赠送";
     private static final String SOURCE_ORDER_USE = "订单积分抵扣";
     private static final String SOURCE_ORDER_CANCEL = "订单取消退还积分";
+    /** 外卖固定：100 积分 = 1 元 = 100 分 → 每积分抵扣 1 分 */
+    public static final int TAKEOUT_POINT_UNIT_PRICE_FEN = 1;
+    /** 100 积分 = 1 元 */
+    public static final int POINTS_PER_YUAN = 100;
+    /** useScene：0=快餐抵扣 */
+    public static final int USE_SCENE_MEAL_DEDUCT = 0;
 
     @Resource
     private PointsLogMapper pointsLogMapper;
@@ -42,15 +46,15 @@ public class TakeoutPointsServiceImpl implements TakeoutPointsService {
     @Resource
     private MemberPointApi memberPointApi;
     @Resource
-    private MemberConfigApi memberConfigApi;
-    @Resource
     private TakeoutOrderProperties takeoutOrderProperties;
 
     @Override
     public AppPointsSummaryRespVO getSummary(Long userId) {
         MemberUserRespDTO user = memberUserApi.getUser(userId).getCheckedData();
         AppPointsSummaryRespVO summary = new AppPointsSummaryRespVO();
-        summary.setBalance(user != null && user.getPoint() != null ? user.getPoint() : 0);
+        int balance = user != null && user.getPoint() != null ? user.getPoint() : 0;
+        summary.setBalance(balance);
+        summary.setValidTotal(balance);
         summary.setEarnedTotal(pointsLogMapper.selectSumByUserAndType(userId, TYPE_EARN));
         summary.setUsedTotal(pointsLogMapper.selectSumByUserAndType(userId, TYPE_USE));
         return summary;
@@ -59,7 +63,29 @@ public class TakeoutPointsServiceImpl implements TakeoutPointsService {
     @Override
     public PageResult<AppPointsLogRespVO> getLogPage(Long userId, AppPointsLogPageReqVO pageReqVO) {
         PageResult<PointsLogDO> page = pointsLogMapper.selectPageByUser(userId, pageReqVO);
-        return BeanUtils.toBean(page, AppPointsLogRespVO.class);
+        int validTotal = getSummary(userId).getValidTotal();
+        java.util.List<AppPointsLogRespVO> list = page.getList().stream()
+                .map(row -> buildLogResp(row, validTotal))
+                .toList();
+        return new PageResult<>(list, page.getTotal());
+    }
+
+    private AppPointsLogRespVO buildLogResp(PointsLogDO row, int validTotal) {
+        AppPointsLogRespVO vo = BeanUtils.toBean(row, AppPointsLogRespVO.class);
+        vo.setValidTotal(validTotal);
+        if (TYPE_EARN.equals(row.getType())) {
+            vo.setEarnDate(row.getCreateTime());
+            vo.setPointsAmount(row.getPoints());
+            vo.setEarnMethod(row.getSource());
+        } else if (TYPE_USE.equals(row.getType())) {
+            vo.setUseScene(USE_SCENE_MEAL_DEDUCT);
+            vo.setUseSceneName("快餐抵扣");
+            vo.setPointsConsume(row.getPoints());
+            vo.setConsumeDate(row.getCreateTime());
+            int pts = row.getPoints() != null ? row.getPoints() : 0;
+            vo.setDeductAmount(pts / (double) POINTS_PER_YUAN);
+        }
+        return vo;
     }
 
     @Override
@@ -77,13 +103,9 @@ public class TakeoutPointsServiceImpl implements TakeoutPointsService {
         if (requestUsePoints == null || requestUsePoints <= 0 || orderAmountAfterCoupon <= 0) {
             return PointsDeductCalcResult.empty();
         }
-        MemberConfigRespDTO config = memberConfigApi.getConfig().getCheckedData();
-        if (config == null || !Boolean.TRUE.equals(config.getPointTradeDeductEnable())) {
-            return PointsDeductCalcResult.empty();
-        }
-        int unitPrice = config.getPointTradeDeductUnitPrice() != null && config.getPointTradeDeductUnitPrice() > 0
-                ? config.getPointTradeDeductUnitPrice() : 1;
-        int maxDeduct = config.getPointTradeDeductMaxPrice() != null ? config.getPointTradeDeductMaxPrice() : orderAmountAfterCoupon;
+        // 外卖产品规则：积分抵扣始终开启，100 积分 = 1 元
+        int unitPrice = TAKEOUT_POINT_UNIT_PRICE_FEN;
+        int maxDeduct = orderAmountAfterCoupon;
 
         MemberUserRespDTO user = memberUserApi.getUser(userId).getCheckedData();
         int balance = user != null && user.getPoint() != null ? user.getPoint() : 0;

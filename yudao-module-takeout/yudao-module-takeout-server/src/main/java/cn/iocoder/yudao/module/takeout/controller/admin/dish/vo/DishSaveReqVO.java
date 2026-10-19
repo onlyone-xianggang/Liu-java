@@ -24,6 +24,12 @@ public class DishSaveReqVO {
     @Schema(description = "商家菜系ID", example = "2048")
     private Long merchantCuisineId;
 
+    @Schema(description = "店主自定义菜系编号。merchantCuisineId 为空或 0 时按此解析", example = "10")
+    private Long cuisineId;
+
+    @Schema(description = "菜系名称。编号解析不到时按本店名称匹配", example = "清凉饮品")
+    private String cuisineName;
+
     @Schema(description = "饮品分类ID", example = "3072")
     private Long beverageCategoryId;
 
@@ -73,6 +79,15 @@ public class DishSaveReqVO {
 
     @Schema(description = "每百克热量值", example = "200")
     private Integer heatPer100g;
+
+    @Schema(description = "荤素（0素菜/1荤菜）", example = "1")
+    private Integer isH;
+
+    @Schema(description = "是否推荐（0否/1是）", example = "0")
+    private Integer isRecommend;
+
+    @Schema(description = "是否精选（0否/1是）", example = "0")
+    private Integer isSelected;
 
     @Schema(description = "温馨提示", example = "微辣，适合大众口味")
     private String tips;

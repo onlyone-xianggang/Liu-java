@@ -29,6 +29,9 @@ public class AppShopkeeperDishRespVO {
     @Schema(description = "商家菜系ID", example = "1")
     private Long merchantCuisineId;
 
+    @Schema(description = "所属菜系名称（店主上传的展示名）", example = "川菜")
+    private String cuisineName;
+
     @Schema(description = "产品类型（1菜品/2饮品）", example = "1")
     private Integer productType;
 
@@ -80,6 +83,15 @@ public class AppShopkeeperDishRespVO {
 
     @Schema(description = "每百克热量值", example = "285")
     private Integer heatPer100g;
+
+    @Schema(description = "荤素（0素菜/1荤菜）", example = "1")
+    private Integer isH;
+
+    @Schema(description = "是否推荐（0否/1是）", example = "0")
+    private Integer isRecommend;
+
+    @Schema(description = "是否精选（0否/1是）", example = "0")
+    private Integer isSelected;
 
     @Schema(description = "温馨提示", example = "微辣，适合大众口味；含有花生，过敏者慎用")
     private String tips;

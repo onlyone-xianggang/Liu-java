@@ -146,6 +146,9 @@ yudao:
       pay-expire-time: 30m
       point-give-per-yuan: 1
       delivery-point-default-radius-km: 5
+      lunch-order-cutoff-time: "09:40"
+      dinner-order-cutoff-time: "16:40"
+      holiday-year-url: "https://timor.tech/api/holiday/year/{year}"
       lunch-pickup-end-time: "12:30"
       dinner-pickup-end-time: "18:20"
       pickup-grace-after-end: 0m

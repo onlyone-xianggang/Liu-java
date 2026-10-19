@@ -7,19 +7,22 @@ import lombok.Data;
 @Data
 public class AppMerchantCuisineRespVO {
 
-    @Schema(description = "关联ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "商家菜系ID（菜品 merchantCuisineId 指向此字段）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
 
     @Schema(description = "商家ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long merchantId;
 
-    @Schema(description = "菜系ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "平台基础菜系ID（仅作分类标签）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long cuisineId;
 
-    @Schema(description = "菜系名称", example = "川菜")
+    @Schema(description = "展示名称（店主上传的 name）", example = "清凉饮品")
     private String cuisineName;
 
-    @Schema(description = "商家自定义菜系名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "正宗川菜")
+    @Schema(description = "平台基础菜系名称（预设字典，如川菜/苏菜）", example = "苏菜")
+    private String baseCuisineName;
+
+    @Schema(description = "商家自定义菜系名称（与 cuisineName 相同，兼容旧字段）", requiredMode = Schema.RequiredMode.REQUIRED, example = "清凉饮品")
     private String name;
 
     @Schema(description = "封面图片URL", example = "https://www.iocoder.cn/cuisine-cover.jpg")

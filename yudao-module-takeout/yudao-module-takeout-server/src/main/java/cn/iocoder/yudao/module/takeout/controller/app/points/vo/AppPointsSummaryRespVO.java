@@ -10,6 +10,9 @@ public class AppPointsSummaryRespVO {
     @Schema(description = "当前积分余额（member 权威）", example = "120")
     private Integer balance;
 
+    @Schema(description = "当前账户有效积分总数（同 balance）", example = "120")
+    private Integer validTotal;
+
     @Schema(description = "外卖业务累计获得", example = "50")
     private Integer earnedTotal;
 

@@ -19,6 +19,9 @@ public class AppDishDetailRespVO {
     @Schema(description = "商家菜系ID", example = "1")
     private Long merchantCuisineId;
 
+    @Schema(description = "所属菜系名称（店主上传的展示名）", example = "川菜")
+    private String cuisineName;
+
     @Schema(description = "饮品分类ID", example = "1")
     private Long beverageCategoryId;
 

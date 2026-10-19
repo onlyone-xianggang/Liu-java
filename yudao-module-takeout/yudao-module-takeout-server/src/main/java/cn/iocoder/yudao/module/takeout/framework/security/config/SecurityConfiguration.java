@@ -46,11 +46,15 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/delivery-point/**")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/merchant/**")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/ingredient/**")).permitAll()
+                        .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/ingredient-album/**")).permitAll()
+                        .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/shop-env-album/**")).permitAll()
+                        .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/lunch-box/**")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/comment/page-by-dish")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/coupon/template/**")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/lottery/config")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/lottery/rules")).permitAll()
                         .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/lottery/winners")).permitAll()
+                        .requestMatchers(HttpMethod.GET, buildAppApi("/takeout/shopkeeper/dish/list")).permitAll()
                         // 支付回调
                         .requestMatchers(HttpMethod.POST, buildAppApi("/takeout/order/update-paid")).permitAll();
             }

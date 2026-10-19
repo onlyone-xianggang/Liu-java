@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.takeout.controller.admin.lottery.vo.LotteryRecord
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lottery.LotteryRecordDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -81,6 +82,30 @@ public interface LotteryRecordMapper extends BaseMapperX<LotteryRecordDO> {
             return null;
         }
         return selectOne(LotteryRecordDO::getPayOrderId, payOrderId);
+    }
+
+    /** 统计某日某奖品中奖次数（按奖品名，兼容历史数据） */
+    default Long countPrizeWinsOnDate(Long activityId, String prizeName, LocalDate date) {
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = date.plusDays(1).atStartOfDay();
+        return selectCount(new LambdaQueryWrapperX<LotteryRecordDO>()
+                .eq(LotteryRecordDO::getActivityId, activityId)
+                .eq(LotteryRecordDO::getIsWinning, 1)
+                .eq(LotteryRecordDO::getPrizeName, prizeName)
+                .ge(LotteryRecordDO::getCreateTime, start)
+                .lt(LotteryRecordDO::getCreateTime, end));
+    }
+
+    default Long countUserPrizeWinsOnDate(Long userId, Long activityId, String prizeName, LocalDate date) {
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = date.plusDays(1).atStartOfDay();
+        return selectCount(new LambdaQueryWrapperX<LotteryRecordDO>()
+                .eq(LotteryRecordDO::getUserId, userId)
+                .eq(LotteryRecordDO::getActivityId, activityId)
+                .eq(LotteryRecordDO::getIsWinning, 1)
+                .eq(LotteryRecordDO::getPrizeName, prizeName)
+                .ge(LotteryRecordDO::getCreateTime, start)
+                .lt(LotteryRecordDO::getCreateTime, end));
     }
 
 }

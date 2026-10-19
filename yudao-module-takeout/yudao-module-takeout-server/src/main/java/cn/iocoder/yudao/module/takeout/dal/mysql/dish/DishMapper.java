@@ -67,24 +67,48 @@ public interface DishMapper extends BaseMapperX<DishDO> {
         return selectList(new LambdaQueryWrapperX<DishDO>()
                 .eq(DishDO::getMerchantId, merchantId)
                 .eq(DishDO::getStatus, 1)
-                .in(DishDO::getCategory, 2, 3) // 推荐、精选
-                .orderByDesc(DishDO::getCategory)
+                .eq(DishDO::getIsRecommend, 1)
                 .orderByDesc(DishDO::getRating)
                 .orderByDesc(DishDO::getMonthlySales)
                 .last("LIMIT " + limit));
     }
 
     default DishDO selectByMerchantIdAndName(Long merchantId, String name) {
-        return selectOne(new LambdaQueryWrapperX<DishDO>()
+        return selectList(new LambdaQueryWrapperX<DishDO>()
                 .eq(DishDO::getMerchantId, merchantId)
-                .eq(DishDO::getName, name));
+                .eq(DishDO::getName, name)
+                .isNull(DishDO::getLunchBoxId)
+                .ne(DishDO::getProductType, 2)
+                .last("LIMIT 1")).stream().findFirst().orElse(null);
+    }
+
+    default DishDO selectBeverageByMerchantIdAndNameAndSpec(Long merchantId, Long lunchBoxId, String name,
+                                                             String beverageSpecification) {
+        LambdaQueryWrapperX<DishDO> wrapper = new LambdaQueryWrapperX<DishDO>()
+                .eq(DishDO::getMerchantId, merchantId)
+                .eq(DishDO::getName, name)
+                .eq(DishDO::getProductType, 2);
+        if (lunchBoxId == null) {
+            wrapper.isNull(DishDO::getLunchBoxId);
+        } else {
+            wrapper.eq(DishDO::getLunchBoxId, lunchBoxId);
+        }
+        if (beverageSpecification == null || beverageSpecification.isBlank()) {
+            wrapper.and(w -> w.isNull(DishDO::getBeverageSpecification).or().eq(DishDO::getBeverageSpecification, ""));
+        } else {
+            wrapper.eq(DishDO::getBeverageSpecification, beverageSpecification);
+        }
+        wrapper.last("LIMIT 1");
+        return selectList(wrapper).stream().findFirst().orElse(null);
     }
 
     default DishDO selectByMerchantIdAndLunchBoxIdAndName(Long merchantId, Long lunchBoxId, String name) {
-        return selectOne(new LambdaQueryWrapperX<DishDO>()
+        return selectList(new LambdaQueryWrapperX<DishDO>()
                 .eq(DishDO::getMerchantId, merchantId)
                 .eq(DishDO::getLunchBoxId, lunchBoxId)
-                .eq(DishDO::getName, name));
+                .eq(DishDO::getName, name)
+                .ne(DishDO::getProductType, 2)
+                .last("LIMIT 1")).stream().findFirst().orElse(null);
     }
 
     default Long selectCountByMerchantId(Long merchantId) {
@@ -99,9 +123,8 @@ public interface DishMapper extends BaseMapperX<DishDO> {
      */
     default List<DishDO> selectGlobalRecommendedList(Integer limit) {
         return selectList(new LambdaQueryWrapperX<DishDO>()
-                .eq(DishDO::getStatus, 1) // 只查询上架的
-                .in(DishDO::getCategory, 2, 3) // 推荐、精选
-                .orderByDesc(DishDO::getCategory)
+                .eq(DishDO::getStatus, 1)
+                .eq(DishDO::getIsRecommend, 1)
                 .orderByDesc(DishDO::getRating)
                 .orderByDesc(DishDO::getMonthlySales)
                 .last("LIMIT " + limit));

@@ -30,6 +30,15 @@ public class TakeoutOrderProperties {
     /** 取餐点默认搜索半径（公里） */
     private Double deliveryPointDefaultRadiusKm = 5.0;
 
+    /** 当天午餐截止下单时刻（打包前，之后改点当晚晚餐+次日午餐） */
+    private String lunchOrderCutoffTime = "09:40";
+
+    /** 当天晚餐截止下单时刻（之后改点次日午餐+晚餐） */
+    private String dinnerOrderCutoffTime = "16:40";
+
+    /** 节假日接口，{year} 会被替换。默认 Timor 免费日历 */
+    private String holidayYearUrl = "https://timor.tech/api/holiday/year/{year}";
+
     /** 午餐取餐截止时刻（超过后待取餐订单可标记为超时未取） */
     private String lunchPickupEndTime = "12:30";
 

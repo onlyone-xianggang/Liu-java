@@ -4,13 +4,12 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.controller.admin.cuisine.vo.CuisineCategoryPageReqVO;
 import cn.iocoder.yudao.module.takeout.controller.app.category.vo.AppCuisineCategoryRespVO;
-import cn.iocoder.yudao.module.takeout.controller.app.category.vo.AppBeverageCategoryRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.category.vo.AppBeverageOptionRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.category.vo.AppMerchantCuisineRespVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.cuisine.CuisineCategoryDO;
-import cn.iocoder.yudao.module.takeout.dal.dataobject.beverage.BeverageCategoryDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.merchant.MerchantCuisineDO;
 import cn.iocoder.yudao.module.takeout.service.cuisine.CuisineCategoryService;
-import cn.iocoder.yudao.module.takeout.service.beverage.BeverageCategoryService;
+import cn.iocoder.yudao.module.takeout.service.beverage.BuiltinBeverageCatalog;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantCuisineService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -37,9 +36,6 @@ public class AppTakeoutCategoryController {
     private CuisineCategoryService cuisineCategoryService;
 
     @Resource
-    private BeverageCategoryService beverageCategoryService;
-
-    @Resource
     private MerchantCuisineService merchantCuisineService;
 
     @GetMapping("/cuisine/list")
@@ -57,17 +53,9 @@ public class AppTakeoutCategoryController {
     }
 
     @GetMapping("/beverage/list")
-    @Operation(summary = "获得饮品分类列表")
-    public CommonResult<List<AppBeverageCategoryRespVO>> getBeverageCategoryList() {
-        List<BeverageCategoryDO> list = beverageCategoryService.getEnabledBeverageCategoryList();
-        
-        // 过滤启用状态的饮品分类
-        List<AppBeverageCategoryRespVO> result = list.stream()
-                .filter(category -> category.getStatus() == 1)
-                .map(this::buildBeverageCategoryRespVO)
-                .toList();
-        
-        return success(result);
+    @Operation(summary = "获得内置饮品名称及规格列表")
+    public CommonResult<List<AppBeverageOptionRespVO>> getBeverageCategoryList() {
+        return success(BuiltinBeverageCatalog.list());
     }
 
     @GetMapping("/merchant-cuisine/list")
@@ -105,34 +93,10 @@ public class AppTakeoutCategoryController {
     }
 
     @GetMapping("/beverage/specifications")
-    @Operation(summary = "获得饮品规格列表")
-    @Parameter(name = "beverageCategoryId", description = "饮品分类ID", required = true, example = "1")
+    @Operation(summary = "获得饮品规格列表（与 list 中对应项的 children 相同）")
+    @Parameter(name = "beverageCategoryId", description = "内置饮品ID（与 list 的 id 一致）", required = true, example = "0")
     public CommonResult<List<String>> getBeverageSpecifications(@RequestParam("beverageCategoryId") Long beverageCategoryId) {
-        BeverageCategoryDO beverageCategory = beverageCategoryService.getBeverageCategory(beverageCategoryId);
-        
-        if (beverageCategory == null || beverageCategory.getStatus() != 1) {
-            return success(List.of());
-        }
-        
-        // 解析规格数组（这里假设存储格式为 JSON 字符串）
-        // 实际应用中需要根据具体存储格式进行解析
-        List<String> specifications = parseBeverageSpecifications(beverageCategory.getSpecifications());
-        
-        return success(specifications);
-    }
-
-    /**
-     * 构建饮品分类响应 VO
-     */
-    private AppBeverageCategoryRespVO buildBeverageCategoryRespVO(BeverageCategoryDO beverageCategory) {
-        AppBeverageCategoryRespVO respVO = BeanUtils.toBean(beverageCategory, AppBeverageCategoryRespVO.class);
-        
-        // 解析规格数组
-        List<String> specifications = parseBeverageSpecifications(beverageCategory.getSpecifications());
-        respVO.setSpecificationList(specifications);
-        respVO.setSpecificationCount(specifications.size());
-        
-        return respVO;
+        return success(BuiltinBeverageCatalog.specifications(beverageCategoryId));
     }
 
     /**
@@ -140,37 +104,17 @@ public class AppTakeoutCategoryController {
      */
     private AppMerchantCuisineRespVO buildMerchantCuisineRespVO(MerchantCuisineDO merchantCuisine) {
         AppMerchantCuisineRespVO respVO = BeanUtils.toBean(merchantCuisine, AppMerchantCuisineRespVO.class);
-        
-        // 获取菜系基础信息
+        // 展示名优先用店主上传的 name
+        respVO.setCuisineName(merchantCuisine.getName());
         CuisineCategoryDO cuisineCategory = cuisineCategoryService.getCuisineCategory(merchantCuisine.getCuisineId());
         if (cuisineCategory != null) {
-            respVO.setCuisineName(cuisineCategory.getName());
-            if (respVO.getCoverImage() == null && cuisineCategory.getIconUrl() != null) {
+            respVO.setBaseCuisineName(cuisineCategory.getName());
+            if ((respVO.getCoverImage() == null || respVO.getCoverImage().isBlank())
+                    && cuisineCategory.getIconUrl() != null) {
                 respVO.setCoverImage(cuisineCategory.getIconUrl());
             }
         }
-        
         return respVO;
-    }
-
-    /**
-     * 解析饮品规格数组
-     * TODO: 根据实际存储格式进行解析
-     */
-    private List<String> parseBeverageSpecifications(String specifications) {
-        // 这里是示例代码，实际应该根据 JSON 格式解析
-        if (specifications == null || specifications.isEmpty()) {
-            return List.of();
-        }
-        
-        try {
-            // 假设格式为：["300ml*24", "500ml*24"]
-            // 实际应该使用 Jackson 或其他 JSON 库解析
-            return List.of(specifications.split(","));
-        } catch (Exception e) {
-            log.warn("解析饮品规格失败: {}", specifications, e);
-            return List.of();
-        }
     }
 
 }

@@ -30,7 +30,10 @@ public class AppCartRespVO {
     @Schema(description = "商品数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer count;
 
-    @Schema(description = "商品价格（分）", requiredMode = Schema.RequiredMode.REQUIRED, example = "2800")
+    @Schema(description = "一格价/饮品价（分）", example = "2800")
+    private Integer framePrice;
+
+    @Schema(description = "商品价格（分），与 framePrice 相同，兼容旧客户端", example = "2800")
     private Integer price;
 
     @Schema(description = "小计（分）", example = "5600")

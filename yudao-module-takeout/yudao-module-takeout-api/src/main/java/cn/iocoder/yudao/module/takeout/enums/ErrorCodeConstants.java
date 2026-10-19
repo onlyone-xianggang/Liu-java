@@ -29,6 +29,7 @@ public interface ErrorCodeConstants {
     // ========== 菜品模块 2-100-004-000 ==========
     ErrorCode DISH_NOT_EXISTS = new ErrorCode(2_100_004_001, "菜品不存在");
     ErrorCode DISH_NAME_DUPLICATE = new ErrorCode(2_100_004_002, "菜品名称已存在");
+    ErrorCode DISH_BEVERAGE_DUPLICATE = new ErrorCode(2_100_004_009, "该饮品已存在");
     ErrorCode DISH_STATUS_INVALID = new ErrorCode(2_100_004_003, "菜品状态不正确");
     ErrorCode DISH_LUNCH_BOX_MISMATCH = new ErrorCode(2_100_004_004, "菜品不属于所选餐盒");
     ErrorCode LUNCH_BOX_NOT_EXISTS = new ErrorCode(2_100_004_005, "餐盒不存在");
@@ -41,8 +42,9 @@ public interface ErrorCodeConstants {
     ErrorCode BEVERAGE_CATEGORY_NAME_DUPLICATE = new ErrorCode(2_100_005_002, "饮品分类名称已存在");
 
     // ========== 商家菜系关联模块 2-100-006-000 ==========
-    ErrorCode MERCHANT_CUISINE_NOT_EXISTS = new ErrorCode(2_100_006_001, "商家菜系关联不存在");
-    ErrorCode MERCHANT_CUISINE_DUPLICATE = new ErrorCode(2_100_006_002, "商家菜系关联已存在");
+    ErrorCode MERCHANT_CUISINE_NOT_EXISTS = new ErrorCode(2_100_006_001, "商家菜系不存在");
+    ErrorCode MERCHANT_CUISINE_DUPLICATE = new ErrorCode(2_100_006_002, "菜系ID已存在，请更换");
+    ErrorCode MERCHANT_CUISINE_NAME_DUPLICATE = new ErrorCode(2_100_006_003, "菜系名称已存在，请更换");
 
     // ========== 订单模块 2-100-007-000 ==========
     ErrorCode ORDER_NOT_EXISTS = new ErrorCode(2_100_007_001, "订单不存在");
@@ -59,6 +61,8 @@ public interface ErrorCodeConstants {
     ErrorCode ORDER_CONFIRM_PICKUP_FAIL_STATUS = new ErrorCode(2_100_007_012, "订单不是已送达状态，无法确认取餐");
     ErrorCode DELIVERY_LOCATION_APPLY_NOT_EXISTS = new ErrorCode(2_100_007_013, "配餐地点申请不存在");
     ErrorCode ORDER_DAMAGE_CLAIM_NOT_EXISTS = new ErrorCode(2_100_007_014, "餐损申请不存在");
+    ErrorCode ORDER_CLOSED_HOLIDAY = new ErrorCode(2_100_007_015, "周日及法定节假日不可点餐");
+    ErrorCode ORDER_MEAL_SLOT_INVALID = new ErrorCode(2_100_007_016, "当前不可选择该送餐时段，请刷新后重选");
 
     // ========== 库存模块 2-100-008-000 ==========
     ErrorCode INVENTORY_NOT_EXISTS = new ErrorCode(2_100_008_001, "库存不存在");

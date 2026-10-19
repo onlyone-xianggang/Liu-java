@@ -5,10 +5,12 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppTakeoutConfigRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppCarouselRespVO;
 import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppMealTimeRespVO;
+import cn.iocoder.yudao.module.takeout.controller.app.config.vo.AppDeliverySlotRespVO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.config.HomepageConfigDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.schedule.MerchantScheduleDO;
 import cn.iocoder.yudao.module.takeout.service.config.HomepageConfigService;
 import cn.iocoder.yudao.module.takeout.service.config.TakeoutConfigService;
+import cn.iocoder.yudao.module.takeout.service.deliveryslot.DeliverySlotService;
 import cn.iocoder.yudao.module.takeout.service.schedule.MerchantScheduleService;
 import cn.iocoder.yudao.module.takeout.service.schedule.MerchantScheduleValidateService;
 import cn.iocoder.yudao.module.takeout.util.TakeoutCarouselConfigUtils;
@@ -58,6 +60,9 @@ public class AppTakeoutConfigController {
 
     @Resource
     private MerchantScheduleValidateService merchantScheduleValidateService;
+
+    @Resource
+    private DeliverySlotService deliverySlotService;
 
     private static final long DEFAULT_MERCHANT_ID = 1L;
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
@@ -217,6 +222,12 @@ public class AppTakeoutConfigController {
             return success(mealTimes);
         }
         return success(buildDefaultMealTimes());
+    }
+
+    @GetMapping("/delivery-slots")
+    @Operation(summary = "获得当前可点的送餐双项（今天/明天 × 午餐/晚餐）")
+    public CommonResult<AppDeliverySlotRespVO> getDeliverySlots() {
+        return success(deliverySlotService.getCurrentOptions());
     }
 
     private AppMealTimeRespVO buildMealTimeRespVO(MerchantScheduleDO schedule, Long merchantId, LocalDate expectedDate) {
