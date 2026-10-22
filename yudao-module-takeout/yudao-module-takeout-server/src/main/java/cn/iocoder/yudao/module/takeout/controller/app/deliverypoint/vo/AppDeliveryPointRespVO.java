@@ -37,6 +37,13 @@ public class AppDeliveryPointRespVO {
     @Schema(description = "场景图片URL数组")
     private List<String> sceneImages;
 
+    @Schema(description = "交餐地址照片（与 sceneImages 同值）")
+    private List<String> img;
+
+    public List<String> getImg() {
+        return img != null ? img : sceneImages;
+    }
+
     @Schema(description = "纬度", requiredMode = Schema.RequiredMode.REQUIRED, example = "39.908860")
     private BigDecimal latitude;
 

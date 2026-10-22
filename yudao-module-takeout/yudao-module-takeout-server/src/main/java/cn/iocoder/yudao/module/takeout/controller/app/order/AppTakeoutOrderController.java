@@ -56,8 +56,15 @@ public class AppTakeoutOrderController {
     private DeliveryPointService deliveryPointService;
 
     @PostMapping("/settlement")
-    @Operation(summary = "获得订单结算信息")
+    @Operation(summary = "获得订单结算信息（选择优惠券/积分后请重调本接口刷新 payPrice）")
     public CommonResult<AppOrderSettlementRespVO> settlementOrder(@Valid @RequestBody AppOrderSettlementReqVO settlementReqVO) {
+        return success(orderService.settlementAppOrder(getLoginUserId(), settlementReqVO));
+    }
+
+    @PostMapping("/calculate-pay")
+    @Operation(summary = "选择优惠券或积分后重算应付金额",
+            description = "与 /settlement 相同：Body 传 couponId、usePoints，读响应 payPrice / price.couponPrice / price.pointPrice")
+    public CommonResult<AppOrderSettlementRespVO> calculatePay(@Valid @RequestBody AppOrderSettlementReqVO settlementReqVO) {
         return success(orderService.settlementAppOrder(getLoginUserId(), settlementReqVO));
     }
 
@@ -119,6 +126,7 @@ public class AppTakeoutOrderController {
         respVO.setStatusName(getStatusName(order.getStatus()));
         respVO.setMealTypeName(order.getMealType() != null && order.getMealType() == 2 ? "晚餐" : "午餐");
         respVO.setPickupAddress(order.getPickupAddress());
+        respVO.setDeliveryAddress(order.getPickupAddress());
 
         if (order.getMerchantId() != null) {
             MerchantDO merchant = merchantService.getMerchant(order.getMerchantId());

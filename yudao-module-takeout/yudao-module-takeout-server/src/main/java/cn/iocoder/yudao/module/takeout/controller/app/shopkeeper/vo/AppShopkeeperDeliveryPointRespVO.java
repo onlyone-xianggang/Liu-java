@@ -43,6 +43,13 @@ public class AppShopkeeperDeliveryPointRespVO {
     @Schema(description = "场景图片URL数组")
     private List<String> sceneImages;
 
+    @Schema(description = "交餐地址照片（与 sceneImages 同值，兼容创建入参字段名 img）")
+    private List<String> img;
+
+    public List<String> getImg() {
+        return img != null ? img : sceneImages;
+    }
+
     @Schema(description = "纬度")
     private BigDecimal latitude;
 

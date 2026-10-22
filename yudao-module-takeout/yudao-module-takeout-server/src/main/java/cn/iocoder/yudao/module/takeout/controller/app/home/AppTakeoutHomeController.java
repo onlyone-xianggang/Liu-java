@@ -298,9 +298,9 @@ public class AppTakeoutHomeController {
             List<HomepageConfigDO> productConfigs =
                     homepageConfigService.getHomepageConfigListByMerchantAndType(merchantId, 3);
             if (productConfigs != null && !productConfigs.isEmpty()) {
-                Map<Long, String> cuisineNameMap = cuisineNameMap(merchantId);
+                Map<Long, MerchantCuisineDO> cuisineById = cuisineById(merchantId);
                 List<AppRecommendationRespVO> fromConfig = productConfigs.stream()
-                        .map(config -> parseRecommendationFromConfig(config, cuisineNameMap))
+                        .map(config -> parseRecommendationFromConfig(config, cuisineById))
                         .filter(vo -> vo != null && vo.getName() != null)
                         .collect(Collectors.toList());
                 if (!fromConfig.isEmpty()) {
@@ -309,9 +309,9 @@ public class AppTakeoutHomeController {
             }
 
             List<DishDO> dishList = dishService.getRecommendedDishList(merchantId, 3);
-            Map<Long, String> cuisineNameMap = cuisineNameMap(merchantId);
+            Map<Long, MerchantCuisineDO> cuisineById = cuisineById(merchantId);
             return dishList.stream()
-                    .map(dish -> toRecommendation(dish, cuisineNameMap))
+                    .map(dish -> toRecommendation(dish, cuisineById))
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("获取今日推荐失败", e);
@@ -320,7 +320,7 @@ public class AppTakeoutHomeController {
     }
 
     private AppRecommendationRespVO parseRecommendationFromConfig(HomepageConfigDO config,
-                                                                   Map<Long, String> cuisineNameMap) {
+                                                                   Map<Long, MerchantCuisineDO> cuisineById) {
         Map<String, Object> configData = config.getConfigData();
         if (configData == null || configData.isEmpty()) {
             return null;
@@ -331,7 +331,7 @@ public class AppTakeoutHomeController {
             DishDO dish = dishService.getDish(dishId);
             if (dish != null) {
                 // 首页配置只决定推荐哪道菜；名称、图片、价格、描述以菜品当前数据为准
-                return toRecommendation(dish, cuisineNameMap);
+                return toRecommendation(dish, cuisineById);
             }
             // 菜品已删除时不再回退配置快照，避免首页继续展示旧图旧价
             return null;
@@ -348,23 +348,29 @@ public class AppTakeoutHomeController {
         return vo.getName() != null && !vo.getName().isEmpty() ? vo : null;
     }
 
-    private Map<Long, String> cuisineNameMap(Long merchantId) {
+    private Map<Long, MerchantCuisineDO> cuisineById(Long merchantId) {
         if (merchantId == null) {
             return Map.of();
         }
-        return merchantCuisineService.getMerchantCuisineListByMerchantId(merchantId)
+        return merchantCuisineService.getMerchantCuisineManageListByMerchantId(merchantId)
                 .stream()
-                .collect(Collectors.toMap(MerchantCuisineDO::getId, MerchantCuisineDO::getName, (a, b) -> a));
+                .collect(Collectors.toMap(MerchantCuisineDO::getId, cuisine -> cuisine, (a, b) -> a));
     }
 
-    private AppRecommendationRespVO toRecommendation(DishDO dish, Map<Long, String> cuisineNameMap) {
+    private AppRecommendationRespVO toRecommendation(DishDO dish, Map<Long, MerchantCuisineDO> cuisineById) {
         AppRecommendationRespVO vo = new AppRecommendationRespVO();
         vo.setId(dish.getId());
         vo.setName(dish.getName());
         Long merchantCuisineId = dish.getMerchantCuisineId();
-        vo.setCuisine(merchantCuisineId != null ? merchantCuisineId.intValue() : 1);
-        if (merchantCuisineId != null && cuisineNameMap != null) {
-            vo.setCuisineName(cuisineNameMap.get(merchantCuisineId));
+        vo.setMerchantCuisineId(merchantCuisineId);
+        MerchantCuisineDO cuisine = merchantCuisineId == null || cuisineById == null
+                ? null : cuisineById.get(merchantCuisineId);
+        if (cuisine != null) {
+            Long shownId = cuisine.getCuisineId() != null ? cuisine.getCuisineId() : merchantCuisineId;
+            vo.setCuisine(shownId.intValue());
+            vo.setCuisineName(cuisine.getName());
+        } else if (merchantCuisineId != null) {
+            vo.setCuisine(merchantCuisineId.intValue());
         }
         String prompt = firstText(dish.getDescription(), dish.getTips());
         vo.setPrompt(prompt != null ? prompt : "美味佳肴，值得品尝");

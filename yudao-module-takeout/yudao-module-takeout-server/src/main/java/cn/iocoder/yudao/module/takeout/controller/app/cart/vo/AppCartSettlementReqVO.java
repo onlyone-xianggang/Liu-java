@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.takeout.controller.app.cart.vo;
 
+import cn.iocoder.yudao.module.takeout.framework.jackson.FlexibleLocalDateDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -20,7 +22,8 @@ public class AppCartSettlementReqVO {
     @Schema(description = "餐段 1午餐/2晚餐", example = "1")
     private Integer timeSlot;
 
-    @Schema(description = "送餐日期", example = "2026-10-06")
+    @Schema(description = "送餐日期。推荐 yyyy-MM-dd；兼容「2026-10-22 晚餐」", example = "2026-10-06")
+    @JsonDeserialize(using = FlexibleLocalDateDeserializer.class)
     private java.time.LocalDate expectedDate;
 
     @Schema(description = "备注", example = "统一要求微辣")

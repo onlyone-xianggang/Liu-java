@@ -25,6 +25,8 @@ public interface ErrorCodeConstants {
     ErrorCode DELIVERY_POINT_DISABLED = new ErrorCode(2_100_003_004, "取餐点已停用");
     ErrorCode DELIVERY_POINT_MERCHANT_MISMATCH = new ErrorCode(2_100_003_005, "取餐点不属于当前商家");
     ErrorCode DELIVERY_POINT_NOT_OPEN = new ErrorCode(2_100_003_006, "取餐点当前不在营业时段");
+    ErrorCode DELIVERY_POINT_ADDRESS_REQUIRED = new ErrorCode(2_100_003_007, "详细地址不能为空");
+    ErrorCode DELIVERY_POINT_IMAGE_REQUIRED = new ErrorCode(2_100_003_008, "交餐地址照片不能为空");
 
     // ========== 菜品模块 2-100-004-000 ==========
     ErrorCode DISH_NOT_EXISTS = new ErrorCode(2_100_004_001, "菜品不存在");

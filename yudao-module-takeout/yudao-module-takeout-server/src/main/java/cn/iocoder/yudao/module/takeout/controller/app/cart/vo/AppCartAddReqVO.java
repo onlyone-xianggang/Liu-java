@@ -41,8 +41,11 @@ public class AppCartAddReqVO {
     @NotNull(message = "时段不能为空")
     private Integer timeSlot;
 
-    @Schema(description = "期望取餐日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2025-01-15")
+    @Schema(description = "期望取餐日期。推荐 yyyy-MM-dd；兼容「2026-10-22 晚餐」",
+            requiredMode = Schema.RequiredMode.REQUIRED, example = "2025-01-15")
     @NotNull(message = "期望取餐日期不能为空")
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+            using = cn.iocoder.yudao.module.takeout.framework.jackson.FlexibleLocalDateDeserializer.class)
     private LocalDate expectedDate;
 
     @Schema(description = "备注", example = "不要辣椒")

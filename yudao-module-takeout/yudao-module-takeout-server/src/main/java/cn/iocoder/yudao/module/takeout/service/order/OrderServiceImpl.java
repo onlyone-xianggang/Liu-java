@@ -548,6 +548,7 @@ public class OrderServiceImpl implements OrderService {
                 createReqVO.getMerchantId(), createReqVO.getDeliveryPointId());
         validateOrderItemsStock(createReqVO);
         OrderPriceCalc priceCalc = calcOrderPrice(userId, createReqVO);
+        String deliveryAddress = resolveDeliveryAddress(createReqVO.getDeliveryAddress(), deliveryPoint);
 
         String orderNo = "TO" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + RandomUtil.randomNumbers(4);
@@ -584,7 +585,7 @@ public class OrderServiceImpl implements OrderService {
                 .lunchBoxName(priceCalc.lunchBoxName)
                 .userId(userId)
                 .deliveryPointId(createReqVO.getDeliveryPointId())
-                .pickupAddress(buildPickupAddressSnapshot(deliveryPoint))
+                .pickupAddress(deliveryAddress)
                 .mealType(createReqVO.getMealType())
                 .expectedDate(createReqVO.getExpectedDate())
                 .items(itemDTOList)
@@ -754,9 +755,24 @@ public class OrderServiceImpl implements OrderService {
         }
         resp.setTimeSlot(settlementReqVO.getMealType());
         resp.setExpectedDate(settlementReqVO.getExpectedDate());
-        resp.setCouponPrice(priceCalc.couponDiscount + priceCalc.pointDiscount);
+        resp.setCouponPrice(priceCalc.couponDiscount);
+        resp.setPointPrice(priceCalc.pointDiscount);
         resp.setDeliveryPrice(0);
         resp.setRemark(settlementReqVO.getNotes());
+        DeliveryPointDO deliveryPoint = null;
+        if (settlementReqVO.getDeliveryPointId() != null) {
+            deliveryPoint = deliveryPointService.getDeliveryPoint(settlementReqVO.getDeliveryPointId());
+            if (deliveryPoint != null) {
+                AppOrderSettlementRespVO.DeliveryPointInfo pointInfo = new AppOrderSettlementRespVO.DeliveryPointInfo();
+                pointInfo.setId(deliveryPoint.getId());
+                pointInfo.setPointName(deliveryPoint.getPointName());
+                pointInfo.setAddressDetail(deliveryPoint.getAddressDetail());
+                pointInfo.setOpenHours(deliveryPoint.getOpenHours());
+                pointInfo.setContactPhone(deliveryPoint.getContactPhone());
+                resp.setDeliveryPoint(pointInfo);
+            }
+        }
+        resp.setDeliveryAddress(resolveDeliveryAddress(settlementReqVO.getDeliveryAddress(), deliveryPoint));
         // 商品列表挂在订单第一层；餐段/日期也在第一层，不放入每个菜品
         List<AppOrderSettlementRespVO.ItemInfo> itemInfos = new ArrayList<>();
         for (AppOrderSettlementReqVO.Item item : settlementReqVO.getItems()) {
@@ -901,6 +917,13 @@ public class OrderServiceImpl implements OrderService {
         int maxDeduct = Math.min(orderAmountAfterCoupon, balance * unitPrice);
         pointInfo.setMaxUsePoints(maxDeduct / unitPrice);
         return pointInfo;
+    }
+
+    private String resolveDeliveryAddress(String deliveryAddress, DeliveryPointDO point) {
+        if (StrUtil.isNotBlank(deliveryAddress)) {
+            return deliveryAddress.trim();
+        }
+        return buildPickupAddressSnapshot(point);
     }
 
     private String buildPickupAddressSnapshot(DeliveryPointDO point) {

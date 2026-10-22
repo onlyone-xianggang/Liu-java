@@ -23,8 +23,11 @@ public class AppOrderSettlementRespVO {
     @Schema(description = "送餐日期", example = "2026-10-06")
     private LocalDate expectedDate;
 
-    @Schema(description = "优惠券/积分/现金券抵扣（分）", example = "0")
+    @Schema(description = "优惠券抵扣（分）；顶层含券+积分合计时请以 price.couponPrice / price.pointPrice 为准", example = "0")
     private Integer couponPrice;
+
+    @Schema(description = "积分抵扣（分）", example = "100")
+    private Integer pointPrice;
 
     @Schema(description = "商品总价（分）", example = "5600")
     private Integer totalPrice;
@@ -32,8 +35,11 @@ public class AppOrderSettlementRespVO {
     @Schema(description = "配送费（分），快餐默认 0", example = "0")
     private Integer deliveryPrice;
 
-    @Schema(description = "应付金额（分）", example = "5600")
+    @Schema(description = "应付金额（分）——选择优惠券或积分后应读此字段刷新付款金额", example = "5600")
     private Integer payPrice;
+
+    @Schema(description = "送餐/取餐地址文本", example = "A栋大堂门口左侧")
+    private String deliveryAddress;
 
     @Schema(description = "备注")
     private String remark;

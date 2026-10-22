@@ -47,6 +47,9 @@ public class AppOrderDetailRespVO {
     @Schema(description = "取餐地址快照", example = "总部大楼 北京市海淀区")
     private String pickupAddress;
 
+    @Schema(description = "送餐/取餐地址（与 pickupAddress 同值，便于前端统一字段）", example = "A栋大堂门口左侧")
+    private String deliveryAddress;
+
     @Schema(description = "取餐码", example = "123456")
     private String pickupCode;
 

@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.takeout.controller.app.order.vo;
 
+import cn.iocoder.yudao.module.takeout.framework.jackson.EmptyStringToNullIntegerDeserializer;
+import cn.iocoder.yudao.module.takeout.framework.jackson.FlexibleLocalDateDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -24,6 +27,9 @@ public class AppOrderSettlementReqVO {
     @Schema(description = "取餐点ID", example = "1")
     private Long deliveryPointId;
 
+    @Schema(description = "送餐/取餐地址文本。有值时优先落库为订单地址快照", example = "A栋大堂门口左侧")
+    private String deliveryAddress;
+
     @Schema(description = "商品项数组", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "商品不能为空")
     @Valid
@@ -33,14 +39,17 @@ public class AppOrderSettlementReqVO {
     @NotNull(message = "餐段类型不能为空")
     private Integer mealType;
 
-    @Schema(description = "期望取餐日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2025-01-15")
+    @Schema(description = "期望取餐日期。推荐 yyyy-MM-dd；兼容「2026-10-22 晚餐」等展示文案（只取日期，餐次用 mealType）",
+            requiredMode = Schema.RequiredMode.REQUIRED, example = "2025-01-15")
     @NotNull(message = "期望取餐日期不能为空")
+    @JsonDeserialize(using = FlexibleLocalDateDeserializer.class)
     private LocalDate expectedDate;
 
     @Schema(description = "优惠券ID", example = "1024")
     private Long couponId;
 
-    @Schema(description = "使用积分数", example = "100")
+    @Schema(description = "使用积分数；空字符串按未使用处理", example = "100")
+    @JsonDeserialize(using = EmptyStringToNullIntegerDeserializer.class)
     private Integer usePoints;
 
     @Schema(description = "备注", example = "微辣，不要香菜")

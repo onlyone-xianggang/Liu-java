@@ -20,8 +20,11 @@ public class AppRecommendationRespVO {
     @Schema(description = "菜品名称", example = "宫保鸡丁")
     private String name;
 
-    @Schema(description = "菜系编号", example = "1")
+    @Schema(description = "店主自定义菜系ID（与菜系列表的 cuisineId 一致）", example = "4")
     private Integer cuisine;
+
+    @Schema(description = "商家菜系主键", example = "2")
+    private Long merchantCuisineId;
 
     @Schema(description = "菜系名称", example = "家常小炒")
     private String cuisineName;

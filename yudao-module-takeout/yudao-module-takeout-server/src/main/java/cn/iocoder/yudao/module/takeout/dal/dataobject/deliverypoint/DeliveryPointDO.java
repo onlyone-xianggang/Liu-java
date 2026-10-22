@@ -16,7 +16,7 @@ import java.util.List;
  *
  * @author 芋道源码
  */
-@TableName("takeout_delivery_point")
+@TableName(value = "takeout_delivery_point", autoResultMap = true)
 @KeySequence("takeout_delivery_point_seq")
 @Data
 @EqualsAndHashCode(callSuper = true)

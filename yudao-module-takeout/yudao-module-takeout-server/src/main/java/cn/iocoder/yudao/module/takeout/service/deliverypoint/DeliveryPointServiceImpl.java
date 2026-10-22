@@ -12,8 +12,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import cn.hutool.core.util.StrUtil;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -37,30 +39,72 @@ public class DeliveryPointServiceImpl implements DeliveryPointService {
 
     @Override
     public Long createDeliveryPoint(@Valid DeliveryPointSaveReqVO createReqVO) {
-        // 校验商家存在
+        normalizeCreateReq(createReqVO);
         merchantService.validateMerchantExists(createReqVO.getMerchantId());
-        // 校验取餐点名称唯一
         validateDeliveryPointNameUnique(createReqVO.getMerchantId(), null, createReqVO.getPointName());
-        
-        // 插入
         DeliveryPointDO deliveryPoint = BeanUtils.toBean(createReqVO, DeliveryPointDO.class);
         deliveryPointMapper.insert(deliveryPoint);
-        // 返回
         return deliveryPoint.getId();
     }
 
     @Override
     public void updateDeliveryPoint(@Valid DeliveryPointSaveReqVO updateReqVO) {
-        // 校验存在
         validateDeliveryPointExists(updateReqVO.getId());
-        // 校验商家存在
         merchantService.validateMerchantExists(updateReqVO.getMerchantId());
-        // 校验取餐点名称唯一
-        validateDeliveryPointNameUnique(updateReqVO.getMerchantId(), updateReqVO.getId(), updateReqVO.getPointName());
-        
-        // 更新
+        normalizeUpdateReq(updateReqVO);
+        if (StrUtil.isNotBlank(updateReqVO.getPointName())) {
+            validateDeliveryPointNameUnique(updateReqVO.getMerchantId(), updateReqVO.getId(), updateReqVO.getPointName());
+        }
         DeliveryPointDO updateObj = BeanUtils.toBean(updateReqVO, DeliveryPointDO.class);
         deliveryPointMapper.updateById(updateObj);
+    }
+
+    /**
+     * 创建：只强制详细地址 + 照片；省市区/经纬度不再要求前端联动填写。
+     */
+    private void normalizeCreateReq(DeliveryPointSaveReqVO req) {
+        if (StrUtil.isBlank(req.getAddressDetail())) {
+            throw exception(DELIVERY_POINT_ADDRESS_REQUIRED);
+        }
+        req.setAddressDetail(req.getAddressDetail().trim());
+        if (req.getSceneImages() == null || req.getSceneImages().isEmpty()
+                || req.getSceneImages().stream().noneMatch(StrUtil::isNotBlank)) {
+            throw exception(DELIVERY_POINT_IMAGE_REQUIRED);
+        }
+        if (StrUtil.isBlank(req.getPointName())) {
+            String name = req.getAddressDetail();
+            req.setPointName(name.length() > 50 ? name.substring(0, 50) : name);
+        }
+        if (req.getProvince() == null) {
+            req.setProvince("");
+        }
+        if (req.getCity() == null) {
+            req.setCity("");
+        }
+        if (req.getDistrict() == null) {
+            req.setDistrict("");
+        }
+        if (req.getLatitude() == null) {
+            req.setLatitude(BigDecimal.ZERO);
+        }
+        if (req.getLongitude() == null) {
+            req.setLongitude(BigDecimal.ZERO);
+        }
+        if (req.getStatus() == null) {
+            req.setStatus(1);
+        }
+        if (req.getSortOrder() == null) {
+            req.setSortOrder(0);
+        }
+    }
+
+    private void normalizeUpdateReq(DeliveryPointSaveReqVO req) {
+        if (StrUtil.isNotBlank(req.getAddressDetail())) {
+            req.setAddressDetail(req.getAddressDetail().trim());
+        }
+        if (req.getStatus() == null) {
+            req.setStatus(1);
+        }
     }
 
     @Override

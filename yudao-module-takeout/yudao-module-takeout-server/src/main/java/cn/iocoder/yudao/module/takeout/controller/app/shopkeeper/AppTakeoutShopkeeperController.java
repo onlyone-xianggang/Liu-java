@@ -387,7 +387,11 @@ public class AppTakeoutShopkeeperController {
         validateShopOwnership(merchantId, userId);
         
         List<DeliveryPointDO> deliveryPointList = deliveryPointService.getDeliveryPointListByMerchantId(merchantId);
-        return success(BeanUtils.toBean(deliveryPointList, AppShopkeeperDeliveryPointRespVO.class));
+        List<AppShopkeeperDeliveryPointRespVO> respList = BeanUtils.toBean(deliveryPointList, AppShopkeeperDeliveryPointRespVO.class);
+        for (AppShopkeeperDeliveryPointRespVO vo : respList) {
+            vo.setImg(vo.getSceneImages());
+        }
+        return success(respList);
     }
 
     // ==================== 公告管理 ====================
