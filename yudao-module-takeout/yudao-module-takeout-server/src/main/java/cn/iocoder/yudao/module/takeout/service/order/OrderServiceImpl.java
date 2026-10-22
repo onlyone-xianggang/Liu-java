@@ -42,6 +42,7 @@ import cn.iocoder.yudao.module.takeout.dal.dataobject.coupon.UserCouponDO;
 import cn.iocoder.yudao.module.takeout.dal.dataobject.lunchbox.LunchBoxDO;
 import cn.iocoder.yudao.module.takeout.service.cart.CartService;
 import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
+import cn.iocoder.yudao.module.takeout.util.DishPriceUtils;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -63,6 +64,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -849,6 +851,8 @@ public class OrderServiceImpl implements OrderService {
 
     private OrderPriceCalc calcOrderPrice(Long userId, AppOrderSettlementReqVO req) {
         LunchBoxDO lunchBox = lunchBoxService.validateEnabledLunchBox(req.getMerchantId(), req.getLunchBoxId());
+        // 合并同 dishId+spec 重复行，避免前端把购物车快照重复塞进 items 导致金额按份数倍增
+        normalizeSettlementItems(req);
         int dishAmount = 0;
         for (AppOrderSettlementReqVO.Item item : req.getItems()) {
             DishDO dish = dishService.getDish(item.getDishId());
@@ -858,8 +862,8 @@ public class OrderServiceImpl implements OrderService {
             if (req.getMerchantId() != null && !req.getMerchantId().equals(dish.getMerchantId())) {
                 throw exception(DISH_NOT_EXISTS);
             }
-            int unitPrice = resolveDishUnitPrice(dish, item.getSpecType());
-            // 回写服务端单价，后续落库不再信任前端传价
+            // 与 cart/list 同一套单价口径；不信任前端传的 price（可能已是小计）
+            int unitPrice = DishPriceUtils.resolveUnitPrice(dish, item.getSpecType());
             item.setPrice(unitPrice);
             dishAmount += unitPrice * item.getCount();
         }
@@ -882,23 +886,33 @@ public class OrderServiceImpl implements OrderService {
                 totalAmount, pointResult.getUsePoints());
     }
 
-    private int resolveDishUnitPrice(DishDO dish, String specification) {
-        if (dish == null) {
-            return 0;
+    /**
+     * 按 dishId + specType 合并重复明细，数量相加。防止 calculate-pay 请求里同源商品多行导致金额倍增。
+     */
+    private void normalizeSettlementItems(AppOrderSettlementReqVO req) {
+        if (req.getItems() == null || req.getItems().size() <= 1) {
+            return;
         }
-        if (dish.getProductType() != null && dish.getProductType() == 2) {
-            if (dish.getUnitPrice() != null) {
-                return dish.getUnitPrice();
+        Map<String, AppOrderSettlementReqVO.Item> merged = new LinkedHashMap<>();
+        for (AppOrderSettlementReqVO.Item item : req.getItems()) {
+            if (item == null || item.getDishId() == null) {
+                continue;
             }
-            return dish.getBeveragePrice() != null ? dish.getBeveragePrice() : 0;
+            String spec = StrUtil.blankToDefault(item.getSpecType(), "");
+            String key = item.getDishId() + "\0" + spec;
+            AppOrderSettlementReqVO.Item exist = merged.get(key);
+            if (exist == null) {
+                merged.put(key, item);
+                continue;
+            }
+            int a = exist.getCount() == null ? 0 : exist.getCount();
+            int b = item.getCount() == null ? 0 : item.getCount();
+            exist.setCount(a + b);
+            if (StrUtil.isBlank(exist.getRemark()) && StrUtil.isNotBlank(item.getRemark())) {
+                exist.setRemark(item.getRemark());
+            }
         }
-        if ("frame".equals(specification) && dish.getFramePrice() != null) {
-            return dish.getFramePrice();
-        }
-        if ("small".equals(specification) && dish.getSmallPortionPrice() != null) {
-            return dish.getSmallPortionPrice();
-        }
-        return dish.getStandardPrice() != null ? dish.getStandardPrice() : 0;
+        req.setItems(new ArrayList<>(merged.values()));
     }
 
     private AppOrderSettlementRespVO.PointInfo buildPointInfo(Long userId, int orderAmountAfterCoupon) {

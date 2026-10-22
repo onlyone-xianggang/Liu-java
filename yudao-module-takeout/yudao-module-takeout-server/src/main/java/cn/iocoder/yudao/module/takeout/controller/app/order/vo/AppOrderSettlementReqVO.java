@@ -68,11 +68,13 @@ public class AppOrderSettlementReqVO {
         @NotNull(message = "购买数量不能为空")
         private Integer count;
 
-        @Schema(description = "菜品价格", requiredMode = Schema.RequiredMode.REQUIRED, example = "2800")
+        @Schema(description = "菜品单价（分）。服务端会按 dishId+specType 重算并回写，勿传小计；传错不影响应付金额",
+                requiredMode = Schema.RequiredMode.REQUIRED, example = "2800")
         @NotNull(message = "菜品价格不能为空")
         private Integer price;
 
-        @Schema(description = "规格类型", example = "standard") // standard/small/frame/beverage
+        @Schema(description = "规格类型：frame/small/standard/beverage；空字符串与购物车一致，优先一格价",
+                example = "frame")
         private String specType;
 
         @Schema(description = "备注", example = "不要辣椒")

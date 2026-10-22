@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.takeout.service.inventory.DishInventoryService;
 import cn.iocoder.yudao.module.takeout.service.lunchbox.LunchBoxService;
 import cn.iocoder.yudao.module.takeout.service.merchant.MerchantService;
 import cn.iocoder.yudao.module.takeout.service.deliveryslot.DeliverySlotService;
+import cn.iocoder.yudao.module.takeout.util.DishPriceUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -168,7 +169,7 @@ public class AppTakeoutCartController {
                 if (dish != null && dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
                     cartItem.setCoverImage(dish.getCoverImages().get(0));
                 }
-                cartItem.setPrice(resolvePrice(dish, item.getSpecification()));
+                cartItem.setPrice(DishPriceUtils.resolveUnitPrice(dish, item.getSpecification()));
                 cartItem.setCount(item.getQuantity());
                 cartItem.setSubtotal(cartItem.getPrice() * cartItem.getCount());
                 cartItem.setSpecType(item.getSpecification());
@@ -221,40 +222,11 @@ public class AppTakeoutCartController {
             if (dish.getCoverImages() != null && !dish.getCoverImages().isEmpty()) {
                 vo.setCoverImage(dish.getCoverImages().get(0));
             }
-            Integer linePrice = resolvePrice(dish, cart.getSpecification());
+            Integer linePrice = DishPriceUtils.resolveUnitPrice(dish, cart.getSpecification());
             vo.setFramePrice(linePrice);
             vo.setPrice(linePrice);
         }
         return vo;
-    }
-
-    private Integer resolvePrice(DishDO dish, String specification) {
-        if (dish == null) {
-            return 0;
-        }
-        if (dish.getProductType() != null && dish.getProductType() == 2) {
-            return firstPrice(dish.getFramePrice(), dish.getUnitPrice(), dish.getBeveragePrice());
-        }
-        if ("small".equals(specification)) {
-            return firstPrice(dish.getSmallPortionPrice(), dish.getFramePrice());
-        }
-        if ("standard".equals(specification)) {
-            return firstPrice(dish.getStandardPrice(), dish.getFramePrice());
-        }
-        return firstPrice(dish.getFramePrice(), dish.getStandardPrice(), dish.getSmallPortionPrice());
-    }
-
-    /** 取第一个大于 0 的价格；都没有则返回 0 */
-    private Integer firstPrice(Integer... prices) {
-        if (prices == null) {
-            return 0;
-        }
-        for (Integer price : prices) {
-            if (price != null && price > 0) {
-                return price;
-            }
-        }
-        return 0;
     }
 
 }
